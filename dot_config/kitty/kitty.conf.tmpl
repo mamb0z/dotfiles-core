@@ -31,13 +31,9 @@ input_delay     2
 sync_to_monitor yes
 
 # ── Window chrome and layout ──────────────────────────────────────────────
-{{- if eq .chezmoi.os "darwin" }}
-# Drop the macOS titlebar so the top tab bar takes its row; rounded corners and
-# shadow stay. Move the window with ctrl+cmd drag or the window manager.
-hide_window_decorations titlebar-only
-{{- else }}
+# Keep the native titlebar on macOS too, so windows can be dragged normally
+# now that no tiling window manager handles them.
 hide_window_decorations no
-{{- end }}
 window_padding_width    4
 window_border_width     1pt
 draw_minimal_borders    yes

@@ -1125,20 +1125,6 @@ doctor_linux_desktop() {
   fi
 }
 
-doctor_macos_desktop() {
-  omni_info=/Applications/OmniWM.app/Contents/Info.plist
-  if [ -f "$omni_info" ]; then
-    omni_version=$(/usr/bin/defaults read /Applications/OmniWM.app/Contents/Info CFBundleShortVersionString 2>/dev/null || true)
-    if [ -n "$omni_version" ] && numeric_version_at_least "$omni_version" 0.6.3; then
-      doctor_ok "OmniWM $omni_version (minimum 0.6.3)"
-    else
-      doctor_error "OmniWM ${omni_version:-unknown} is older than required 0.6.3"
-    fi
-  else
-    doctor_warn "OmniWM is not installed"
-  fi
-}
-
 command_doctor() {
   while [ "$#" -gt 0 ]; do
     parse_common_option "profile sources" "$@" || die "unknown doctor option: $1"
@@ -1167,7 +1153,7 @@ command_doctor() {
   case "$SYSTEM_NAME" in
     Darwin)
       doctor_command brew required
-      [ "$PROFILE" != personal-mac ] || doctor_macos_desktop
+      # OmniWM is no longer used on macOS, so doctor has no desktop check.
       ;;
     Linux)
       doctor_command pacman required
