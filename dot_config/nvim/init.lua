@@ -17,7 +17,8 @@ if not vim.uv.fs_stat(project_manager_path) then
 		"git",
 		"clone",
 		"--filter=blob:none",
-		"https://github.com/pradeepcodes1/project-manager.nvim",
+		-- Plugin lives under the renamed GitHub account (was pradeepcodes1).
+		"https://github.com/mamb0z/project-manager.nvim",
 		project_manager_path,
 	})
 	if vim.v.shell_error ~= 0 then

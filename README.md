@@ -109,7 +109,7 @@ Onboarding starts by cloning this public core. The controller then clones and
 applies exactly one private overlay:
 
 ```sh
-git clone https://github.com/pradeepcodes1/dotfiles-core.git ~/.local/share/chezmoi-core
+git clone https://github.com/mamb0z/dotfiles-core.git ~/.local/share/chezmoi-core
 ~/.local/share/chezmoi-core/dot_local/bin/executable_dotfiles init personal-mac
 # or, on Arch/Niri:
 ~/.local/share/chezmoi-core/dot_local/bin/executable_dotfiles init riced-linux

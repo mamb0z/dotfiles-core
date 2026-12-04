@@ -31,9 +31,10 @@ SKIP_SERVICES=0
 SKIP_NVIM=0
 PRIVILEGE=
 
-CORE_REMOTE=https://github.com/pradeepcodes1/dotfiles-core.git
-MAC_REMOTE=https://github.com/pradeepcodes1/dotfiles-personal-mac.git
-LINUX_REMOTE=https://github.com/pradeepcodes1/dotfiles-riced-linux.git
+# GitHub username changed from pradeepcodes1 to mamb0z; remotes follow the new owner.
+CORE_REMOTE=https://github.com/mamb0z/dotfiles-core.git
+MAC_REMOTE=https://github.com/mamb0z/dotfiles-personal-mac.git
+LINUX_REMOTE=https://github.com/mamb0z/dotfiles-riced-linux.git
 YAY_AUR_REMOTE=https://aur.archlinux.org/yay-bin.git
 # Audited 2026-08-29. Updating this is an explicit maintenance operation.
 YAY_AUR_COMMIT=13e0a4754d106a9252b7479bf1b370fbe454fc48
