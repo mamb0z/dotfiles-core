@@ -35,6 +35,15 @@ __pycache__/
 .qutebrowser/
 {{ end }}
 
+# Halloy reads ~/Library/Application Support/halloy on macOS and the XDG
+# config dir elsewhere. Both targets render .chezmoitemplates/halloy/config.toml;
+# only the one this OS reads is deployed.
+{{ if eq .chezmoi.os "darwin" }}
+.config/halloy/
+{{ else }}
+Library/
+{{ end }}
+
 # Pacman is the package backend for the minimal Linux profile only.
 {{ if ne .chezmoi.os "linux" }}
 .config/pacman/

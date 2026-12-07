@@ -56,6 +56,37 @@ claiming `config.py`. The package is deliberately not in core's manifests --
 `minimal-linux` is a terminal profile, so a GUI browser belongs to an overlay,
 exactly as neovide does.
 
+## Halloy
+
+<!-- Documents the IRC setup so the NickServ login needs no rediscovery on a new machine. -->
+
+`.chezmoitemplates/halloy/config.toml` is the single source, rendered by two
+thin targets for the same reason as qutebrowser: Halloy reads
+`~/Library/Application Support/halloy/config.toml` on macOS and
+`~/.config/halloy/config.toml` elsewhere, and `.chezmoiignore` deploys only the
+one this OS reads.
+
+It joins two networks as `mamb0z`: OFTC for the Asahi and kernel development
+channels (`#kernelnewbies`, `#dri-devel`, `#linux-rt`, ...), and Libera.Chat for
+`##kernel` and `#osdev`.
+
+Libera logs in to NickServ over SASL. The password never enters this repo;
+`password_command` reads it from the OS secret store at connect time, so store
+it once per machine before starting Halloy:
+
+```sh
+# macOS (Keychain)
+security add-generic-password -a mamb0z -s irc-libera -w
+# Linux (libsecret)
+secret-tool store --label="Libera IRC" service irc-libera
+```
+
+On macOS, answer "Always Allow" when Keychain first asks whether Halloy can read
+the item. `/whois mamb0z` on Libera should then report the nick as logged in.
+The account itself is registered once with
+`/msg NickServ REGISTER <password> <email>` and confirmed from the emailed
+`VERIFY` command. OFTC has no automatic login configured.
+
 ## If the shell looks unconfigured
 
 No atuin on `^R`, no zoxide, a plain prompt: the account is still on its old

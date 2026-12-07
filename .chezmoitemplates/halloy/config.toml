@@ -1,0 +1,45 @@
+# Halloy config.
+#
+# For a complete list of available options,
+# please visit https://halloy.chat/configuration.html
+
+# OFTC hosts the Asahi Linux project channels; TLS on 6697 keeps the
+# connection encrypted.
+[servers.OFTC]
+server = "irc.oftc.net"
+port = 6697
+use_tls = true
+nickname = "mamb0z"
+channels = [
+  "#asahi",
+  "#asahi-dev",
+  "#asahi-gpu",
+  "#asahi-re",
+  # Kernel development channels hosted on OFTC: newcomer help, graphics
+  # (DRM), PREEMPT_RT, virtualization, and Arm SoC ports.
+  "#kernelnewbies",
+  "#dri-devel",
+  "#linux-rt",
+  "#virt",
+  "#linux-msm",
+  "#linux-sunxi",
+]
+
+# Libera.Chat carries the general kernel and OS-development channels that
+# are not on OFTC.
+[servers.Libera]
+server = "irc.libera.chat"
+port = 6697
+use_tls = true
+nickname = "mamb0z"
+channels = ["##kernel", "#osdev"]
+
+# SASL identifies with NickServ before joining channels; the password is read
+# from the OS secret store so it never lands in this public repo.
+[servers.Libera.sasl.plain]
+username = "mamb0z"
+{{- if eq .chezmoi.os "darwin" }}
+password_command = "security find-generic-password -a mamb0z -s irc-libera -w"
+{{- else }}
+password_command = "secret-tool lookup service irc-libera"
+{{- end }}
