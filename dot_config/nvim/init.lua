@@ -6,7 +6,9 @@ vim.g.nvim_preview = vim.env.NVIM_PREVIEW == "1"
 -- AI completion backend for the blink menu: "copilot" (needs a Copilot
 -- subscription), "minuet" (local Ollama), or "off". An environment override
 -- lets a launch disable inference without changing the shared config.
-vim.g.ai_completion = vim.env.NVIM_AI_COMPLETION or vim.g.ai_completion or "minuet"
+-- Off by default: minuet's local Ollama server is only set up on macOS, so
+-- other machines got curl connection errors on every keystroke.
+vim.g.ai_completion = vim.env.NVIM_AI_COMPLETION or vim.g.ai_completion or "off"
 
 -- Keymaps require project-manager.nvim before lazy.setup runs, so clone it into
 -- lazy's own plugin directory on first start and put it on the rtp this early.
