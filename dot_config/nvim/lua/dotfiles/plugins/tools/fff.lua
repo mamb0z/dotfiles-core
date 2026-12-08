@@ -29,7 +29,7 @@ local function open_backdrop(input_buf)
 		style = "minimal",
 		border = "none",
 		focusable = false,
-		-- fff's lowest picker window (the preview) sits at zindex 51.
+		-- Keep the backdrop below every picker window, including future UI panes.
 		zindex = 50,
 	})
 	vim.wo[win].winhighlight = "Normal:DotfilesPickerBackdrop"
@@ -85,12 +85,12 @@ return {
 		layout = {
 			prompt_position = "top",
 		},
+		-- File search is faster to scan with the full width reserved for results.
+		preview = { enabled = false },
 		keymaps = {
 			close = { "<Esc>", "<C-c>" },
 			move_up = { "<Up>", "<C-Up>", "<C-p>", "<C-k>" },
 			move_down = { "<Down>", "<C-Down>", "<C-n>", "<C-j>" },
-			preview_scroll_up = "<C-b>",
-			preview_scroll_down = "<C-f>",
 			cycle_previous_query = "<C-S-Up>",
 			cycle_forward_query = "<C-S-Down>",
 		},

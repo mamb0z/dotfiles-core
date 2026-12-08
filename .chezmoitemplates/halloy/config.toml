@@ -3,6 +3,12 @@
 # For a complete list of available options,
 # please visit https://halloy.chat/configuration.html
 
+# Match the kitty terminal font, and bump the size up from Halloy's default of
+# 13 so chat text is as readable as the terminal.
+[font]
+family = "Maple Mono NF"
+size = 15
+
 # OFTC hosts the Asahi Linux project channels; TLS on 6697 keeps the
 # connection encrypted.
 [servers.OFTC]

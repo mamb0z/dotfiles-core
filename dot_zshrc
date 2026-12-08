@@ -46,8 +46,7 @@ SAVEHIST=50000
 setopt HIST_IGNORE_ALL_DUPS HIST_FIND_NO_DUPS HIST_SAVE_NO_DUPS
 setopt INC_APPEND_HISTORY HIST_REDUCE_BLANKS
 
-# Enable JSON logging
-export DOTFILES_JSON_LOG=1
+# Keep logging on stdout/stderr instead of enabling a separate file destination.
 
 # Force Kitty graphics protocol for timg (auto-detect fails inside tmux)
 export TIMG_PIXELATION=kitty

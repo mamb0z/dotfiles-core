@@ -1,0 +1,6 @@
+#!/usr/bin/env zsh
+# Run the local AI gateway setup on every apply rather than only when its files
+# change: a run skipped while Docker was down then retries on the next apply,
+# and setup.zsh itself leaves an unchanged, running gateway alone. It skips
+# itself until the ai-gateway-upstream secret is stored (README).
+exec "${HOME}/.config/ai-gateway/setup.zsh"

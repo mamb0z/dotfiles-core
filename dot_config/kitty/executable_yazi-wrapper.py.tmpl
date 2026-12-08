@@ -33,10 +33,18 @@ try:
             # remote-context.py captures the exact underlying shell before
             # Yazi starts. --stdin avoids escape-sequence interpretation of
             # the path.
+            env = os.environ.copy()
+            # An overlay inherits the global listen_on socket and its launch-only
+            # password, which refuse send-text; dropping them sends through this
+            # window's tty, which --allow-remote-control trusts. Keep an fd: pair.
+            if not env.get("KITTY_LISTEN_ON", "").startswith("fd:"):
+                env.pop("KITTY_LISTEN_ON", None)
+                env.pop("KITTY_RC_PASSWORD", None)
             subprocess.run(
                 ["kitty", "@", "send-text", "--match", f"id:{kitty_target_id}", "--stdin"],
                 input=f" {command}\n",
                 text=True,
+                env=env,
             )
 finally:
     try:

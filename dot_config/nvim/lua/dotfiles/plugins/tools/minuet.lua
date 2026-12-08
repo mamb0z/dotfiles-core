@@ -1,7 +1,31 @@
 -- local fill-in-the-middle completion through ollama, used instead of Copilot
 -- when init.lua sets vim.g.ai_completion = "minuet". The blink provider is
--- declared in plugins/lsp/blink.lua; ollama itself is installed and the model
--- pulled by the macOS overlay's setup script.
+-- declared in plugins/lsp/blink.lua; setup.zsh creates the gateway container.
+
+-- Minuet uses the gateway container created by setup.zsh; it does not probe or switch servers.
+local gateway_url = "http://127.0.0.1:4000"
+local gateway_model = "ollama/qwen2.5-coder:7b"
+local api_key = vim.env.NVIM_OLLAMA_API_KEY
+if not api_key or api_key == "" then
+	-- Machines without gateway setup have no key file; Minuet still targets the same container URL.
+	local ok, secret_lines = pcall(vim.fn.readfile, vim.fn.expand("~/.config/ai-gateway/secrets.env"))
+	for _, line in ipairs(ok and secret_lines or {}) do
+		api_key = line:match("^AI_GATEWAY_KEY=(.+)$")
+		if api_key then
+			break
+		end
+	end
+end
+
+-- curl takes the key from a header file rather than its argv, where any local
+-- user could read it with ps. Neovim's per-session tempdir is mode 700 and is
+-- removed on exit; the file itself is made owner-only as well.
+local auth_header
+if api_key then
+	auth_header = vim.fn.tempname()
+	vim.fn.writefile({ "Authorization: Bearer " .. api_key }, auth_header)
+	vim.uv.fs_chmod(auth_header, tonumber("600", 8))
+end
 return {
 	{
 		"milanglacier/minuet-ai.nvim",
@@ -10,6 +34,8 @@ return {
 		enabled = not vim.g.nvim_preview and vim.g.ai_completion == "minuet",
 		lazy = true,
 		opts = {
+			-- Keep routine backend notices in debug logs instead of the normal message stream.
+			notify = "debug",
 			-- Recheck pauses before a deferred completion can send its inference request.
 			enable_predicates = {
 				function()
@@ -19,19 +45,34 @@ return {
 			-- The base (not instruct) model speaks the FIM template that ollama's
 			-- OpenAI-compatible /v1/completions endpoint expects.
 			provider = "openai_fim_compatible",
-			-- A 1.5B model gives one usable candidate; more only add latency.
+			-- A small local model gives one usable candidate; more only add latency.
 			n_completions = 1,
 			-- Characters of surrounding code sent per request. Small keeps a
-			-- 1.5B model fast and inside its useful attention range.
+			-- small model fast and inside its useful attention range.
 			context_window = 1024,
+			-- Keep the gateway key in a private file instead of curl's process arguments.
+			curl_extra_args = function()
+				return auth_header and { "-H", "@" .. auth_header } or {}
+			end,
 			provider_options = {
 				openai_fim_compatible = {
-					-- ollama ignores the key, but minuet requires an env var name
-					-- that is set; TERM always is.
-					api_key = "TERM",
+					-- minuet requires a non-empty key; ollama ignores it.
+					api_key = function()
+						return api_key or "ollama"
+					end,
 					name = "Ollama",
-					end_point = "http://localhost:11434/v1/completions",
-					model = "qwen2.5-coder:1.5b",
+					end_point = gateway_url .. "/v1/completions",
+					model = gateway_model,
+					-- minuet would put the key on curl's argv as -H; drop that header,
+					-- since curl_extra_args sends it from a file instead.
+					transform = {
+						function(data)
+							if auth_header then
+								data.headers.Authorization = nil
+							end
+							return data
+						end,
+					},
 					optional = {
 						max_tokens = 64,
 						top_p = 0.9,
@@ -39,5 +80,8 @@ return {
 				},
 			},
 		},
+		config = function(_, opts)
+			require("minuet").setup(opts)
+		end,
 	},
 }

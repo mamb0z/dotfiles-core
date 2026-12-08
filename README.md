@@ -21,47 +21,28 @@ On Arch, apply first checks for missing bootstrap packages. When it finds any,
 it refreshes pacman databases, performs a full system upgrade, and installs
 them in one transaction. If everything is installed, it does not run pacman.
 
-On Linux it then makes zsh the login shell if it is not already. Installing the
-package does not switch the account to it, so `~/.zshrc` would never be read and
-every module here would stay dormant. New sessions pick the change up; existing
-ones do not.
+<!-- The controller leaves this account setting manual so apply needs no privileged shell change. -->
+
+On Linux, choose zsh as your login shell once with `chsh -s "$(command -v zsh)"`.
+The controller installs the package but leaves this account setting to you.
 
 Apply then fetches the Yazi plugin pinned in
 `dot_config/yazi/package.toml`. `init.lua` loads the `git` plugin, so Yazi fails
 at launch without it. Like the package step, it does nothing when every pinned
 package is already deployed.
 
-## qutebrowser
+<!-- `ya pkg upgrade` owns the manifest output, so its explanations live here. -->
 
-`.chezmoitemplates/qutebrowser/config.py` is the single source; two thin targets
-render it, because qutebrowser resolves `config.py` differently per platform.
-`standarddir.py` overrides the config location on macOS to `~/.qutebrowser`,
-while everything else uses the XDG config directory, so `.chezmoiignore` deploys
-only the one this OS actually reads.
-
-The bindings mirror the Neovim layer in `dot_config/nvim/lua/core/keymaps.lua`,
-with Space as leader. Tab switching sits on the leader rather than qutebrowser's
-default `<Alt-1>`..`<Alt-9>`, which are unusable on both platforms: a tiling
-compositor generally grabs Alt+digit on Linux, and Option+digit is a text-input
-dead key on macOS.
-
-Sizing lives in `.chezmoidata.toml` under `[qutebrowser.<os>]` rather than in
-the config, because it is a display property: the Linux profile compensates for
-an unscaled 1440p panel, macOS scales through the window server already.
-
-Every `.py` in `~/.config/qutebrowser/config.d/` is sourced before the settings
-here, the same seam kitty offers through `globinclude local.d/*.conf`. An
-overlay uses it to attach a generated colour scheme without either source
-claiming `config.py`. The package is deliberately not in core's manifests --
-`minimal-linux` is a terminal profile, so a GUI browser belongs to an overlay,
-exactly as neovide does.
+The manifest pins Git status, pane borders, a Starship path header, and labeled
+file jumping. `dotfiles upgrade` lets `ya pkg upgrade` rewrite this generated
+manifest in scratch space, then copies back its complete successful result.
 
 ## Halloy
 
 <!-- Documents the IRC setup so the NickServ login needs no rediscovery on a new machine. -->
 
 `.chezmoitemplates/halloy/config.toml` is the single source, rendered by two
-thin targets for the same reason as qutebrowser: Halloy reads
+thin targets because Halloy reads
 `~/Library/Application Support/halloy/config.toml` on macOS and
 `~/.config/halloy/config.toml` elsewhere, and `.chezmoiignore` deploys only the
 one this OS reads.
@@ -87,6 +68,30 @@ The account itself is registered once with
 `/msg NickServ REGISTER <password> <email>` and confirmed from the emailed
 `VERIFY` command. OFTC has no automatic login configured.
 
+## Local AI gateway
+
+<!-- Minuet uses the same gateway container setup creates, without a separate availability probe. -->
+
+`~/.config/ai-gateway/setup.zsh` runs [Bifrost](https://github.com/maximhq/bifrost)
+in Docker on `127.0.0.1:4000` (dashboard at the same address), and Minuet points
+directly to that container. It is opt-in per machine: the upstream Ollama
+URL names a private host, so it lives in the OS secret store, not this repo.
+Store it once, then run setup (every later apply reruns it, retrying if Docker
+was down and leaving an unchanged gateway running):
+
+```sh
+# macOS (Keychain)
+security add-generic-password -a "$USER" -s ai-gateway-upstream -w
+# Linux (libsecret)
+secret-tool store --label="AI gateway upstream" service ai-gateway-upstream
+
+~/.config/ai-gateway/setup.zsh
+```
+
+Setup generates `~/.config/ai-gateway/secrets.env` (mode 600) with the client
+key (`AI_GATEWAY_KEY`, sent as `Authorization: Bearer`) and the dashboard
+password (user `admin`, `BIFROST_ADMIN_PASSWORD`). Docker must be running.
+
 ## If the shell looks unconfigured
 
 No atuin on `^R`, no zoxide, a plain prompt: the account is still on its old
@@ -96,9 +101,9 @@ login shell, so `~/.zshrc` was never read and nothing here loaded. Check with
 getent passwd "$USER" | cut -d: -f7
 ```
 
-and fix it by running `dotfiles apply`, or by hand with
-`chsh -s "$(command -v zsh)"`. Either way it applies to new sessions only — log
-out and back in, or open a new terminal.
+and fix it by running `chsh -s "$(command -v zsh)"`. The controller no longer
+changes the account shell. The choice applies to new sessions only — log out
+and back in, or open a new terminal.
 
 Two things `dot_config/zsh/plugins.zsh` reaches for have no official repository
 build at all — `carapace-bin` and `fzf-tab` — so they are listed apart from the
@@ -106,8 +111,7 @@ pacman manifest, in `.chezmoitemplates/packages/aur/common.tmpl`, and installed
 with yay or paru. A core-only apply warns and skips when no helper exists. Once
 a helper is available, a requested build/install failure fails the apply instead
 of leaving completion silently degraded. The `riced-linux` controller profile
-bootstraps its audited `yay-bin` revision before applying core, so a fresh
-desktop does not hit the missing-helper fallback.
+requires an existing yay or paru helper when AUR packages are enabled.
 
 Apply also installs the runtimes pinned in `dot_config/mise/config.toml`.
 Activating mise only puts installed tools on PATH, so without this step a
@@ -117,7 +121,8 @@ gates on `mise ls --missing` and does nothing when every runtime is present.
 Run `dotfiles verify` before every commit. It renders active sources, checks
 cross-source ownership and removal collisions, validates repository config,
 scans Git history for secrets, and invokes `scripts/check-public.sh` for the
-public boundary. Install both repositories' hooks with `dotfiles hooks`.
+public boundary. Install pre-commit hooks with `pre-commit install` in each
+checkout that has a `.pre-commit-config.yaml`.
 
 ## Controller
 
@@ -130,9 +135,9 @@ After the first apply, `~/.local/bin/dotfiles` supports:
 - `upgrade` to upgrade brew or pacman/AUR packages and move core's pins
   forward (mise runtimes, the Neovim lockfile, Yazi packages) in this checkout,
   then apply them; `--dry-run` lists what is outdated, `--skip` takes the apply
-  groups plus `nvim`, and runtimes listed in the controller's `MISE_HOLDS` stay
-  inside their version prefix;
-- `verify` and `hooks` for repository maintenance;
+  groups plus `nvim`, and mise keeps prefix-pinned runtimes inside their
+  configured compatibility range;
+- `verify` for repository maintenance;
 - `exec --secrets ai|aws -- command ...` to expose credentials only to one
   child process.
 

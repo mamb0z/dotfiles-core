@@ -1,3 +1,36 @@
+-- Opening a file on a single click moves focus into it, so the rest of a
+-- habitual double-click would land in the editor: Neovim then jumps back to
+-- the explorer and selects a word (visual mode + which-key's +Visual popup).
+-- For one 'mousetime' window after the open, drop those multi-click events.
+-- Other keys always pass, and cannot end the guard early: Snacks' own jump
+-- feeds `m'` right after the open, before the second click arrives.
+local swallow_followup_clicks
+do
+	local ns = vim.api.nvim_create_namespace("explorer_click_guard")
+	local multi = {}
+	for _, count in ipairs({ "2", "3", "4" }) do
+		for _, event in ipairs({ "LeftMouse", "LeftDrag", "LeftRelease" }) do
+			multi[vim.keycode("<" .. count .. "-" .. event .. ">")] = true
+		end
+	end
+	local generation = 0
+	swallow_followup_clicks = function()
+		generation = generation + 1
+		local mine = generation
+		vim.on_key(function(key)
+			if multi[key] then
+				return ""
+			end
+		end, ns)
+		vim.defer_fn(function()
+			-- A newer open owns the guard now; leave its timer to clear it.
+			if generation == mine then
+				vim.on_key(nil, ns)
+			end
+		end, vim.o.mousetime + 100)
+	end
+end
+
 return {
 	"folke/snacks.nvim",
 	priority = 1000,
@@ -168,27 +201,27 @@ return {
 						close_explorer = function()
 							require("dotfiles.ui.explorer").close()
 						end,
-						-- A single mouse click toggles a folder (files still open on
-						-- double-click). Bound to the release so Neovim's native click
-						-- has already moved the cursor onto the clicked row; releases
-						-- that end outside the list (e.g. after a drag) are ignored.
+						-- A single mouse click opens a file or toggles a folder. Bound to
+						-- the release so Neovim's native click has already moved the cursor
+						-- onto the clicked row; releases that end outside the list (e.g.
+						-- after a drag) are ignored.
 						explorer_click = function(picker)
 							if vim.fn.getmousepos().winid ~= picker.list.win.win then
 								return
 							end
 							local item = picker:current()
-							if item and item.dir then
-								picker:action("confirm")
+							if not item then
+								return
 							end
-						end,
-						-- The first click of a double-click already toggled the folder,
-						-- so only files react here; otherwise the folder would flip back.
-						explorer_double_click = function(picker)
-							local item = picker:current()
-							if item and not item.dir then
-								picker:action("confirm")
+							if not item.dir then
+								swallow_followup_clicks()
 							end
+							picker:action("confirm")
 						end,
+						-- Swallows multi-click presses in the list. Left unmapped, Neovim's
+						-- native handling selects a word or line, which puts the list in
+						-- visual mode and pops which-key's +Visual menu.
+						explorer_ignore_click = function() end,
 					},
 					win = {
 						list = {
@@ -202,7 +235,15 @@ return {
 								["<C-w>q"] = "close_explorer",
 								-- Mouse only: keyboard confirm (<CR>/l) is unchanged.
 								["<LeftRelease>"] = "explorer_click",
-								["<2-LeftMouse>"] = "explorer_double_click",
+								-- The first click already acted, so later clicks of a double/triple
+								-- click do nothing; unmapped they select a word or line natively.
+								-- A double-click's release arrives as <2-LeftRelease>, not <LeftRelease>.
+								["<2-LeftMouse>"] = "explorer_ignore_click",
+								["<2-LeftRelease>"] = "explorer_ignore_click",
+								["<3-LeftMouse>"] = "explorer_ignore_click",
+								["<3-LeftRelease>"] = "explorer_ignore_click",
+								["<4-LeftMouse>"] = "explorer_ignore_click",
+								["<4-LeftRelease>"] = "explorer_ignore_click",
 							},
 							-- Ignored files are the only thing left worth toggling
 							-- now that hidden is on by default, so `.` is a second,

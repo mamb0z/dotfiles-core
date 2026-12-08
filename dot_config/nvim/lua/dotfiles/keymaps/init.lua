@@ -44,8 +44,7 @@ map("v", "q", "<Esc>", { desc = "Exit visual mode with q" })
 -- relative-number jumps) still moves by real lines.
 map({ "n", "x" }, "j", "v:count == 0 ? 'gj' : 'j'", { expr = true, silent = true, desc = "Down (screen line)" })
 map({ "n", "x" }, "k", "v:count == 0 ? 'gk' : 'k'", { expr = true, silent = true, desc = "Up (screen line)" })
--- <C-e>/<C-y> scroll a tenth of the window, as they did under neoscroll (the
--- qutebrowser config is tuned against that); Snacks.scroll animates them. An
+-- <C-e>/<C-y> scroll a tenth of the window; Snacks.scroll animates them. An
 -- explicit count keeps Vim's line-count meaning.
 for lhs, desc in pairs({ ["<C-e>"] = "Scroll down a tenth", ["<C-y>"] = "Scroll up a tenth" }) do
 	map({ "n", "x" }, lhs, function()

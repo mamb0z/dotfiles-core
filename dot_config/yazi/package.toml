@@ -1,31 +1,22 @@
-# Pin the plugins still loaded by init.lua; Gogh generates Yazi colors directly.
-# These revisions target Yazi >= 26.9.1 (the git plugin uses its stat/lstat API).
 [[plugin.deps]]
 use = "yazi-rs/plugins:git"
 rev = "9166202"
 hash = "347cc6b190eb0c2fd60513cc7ae37412"
 
-# Draws a rounded border around the file list and the whole tab, so the panes
-# read as framed panels rather than columns separated by whitespace.
 [[plugin.deps]]
 use = "yazi-rs/plugins:full-border"
 rev = "9166202"
 hash = "f281261ff04ad7ec867c3f802a50835f"
 
-# Replaces Yazi's path header with the Starship prompt used by the shell.
 [[plugin.deps]]
 use = "Rolv-Apneseth/starship"
 rev = "ea92cf4"
 hash = "9776f378459072b6c2875eae5addc49d"
 
-# Pin labeled file navigation so every profile installs the tested revision.
 [[plugin.deps]]
 use = "mikavilpas/easyjump.yazi:easyjump"
 rev = "89ece58"
 hash = "e19be8be472a25e08c18c2bea938f400"
 
-# `ya pkg` writes this section itself on a newer Yazi and rewrites the file
-# without it -- which reads as drift on the next apply, and prompts. No flavors
-# are installed because Gogh generates Yazi's colors directly.
 [flavor]
 deps = []

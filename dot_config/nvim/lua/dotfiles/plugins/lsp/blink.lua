@@ -24,6 +24,11 @@ return {
 		{ "fang2hou/blink-copilot", version = "1.*", enabled = ai_source == "copilot" },
 	},
 	opts = {
+		-- Snacks picker inputs are prompt buffers, which blink skips by default;
+		-- force it there so the picker_kinds source can complete `kind:` filters.
+		enabled = function()
+			return vim.bo.filetype == "snacks_picker_input" and "force" or true
+		end,
 		-- Completion-menu keys are internal to blink, not part of the global layer.
 		keymap = {
 			preset = "enter",
@@ -33,6 +38,8 @@ return {
 			["<C-f>"] = { "scroll_documentation_down", "fallback" },
 		},
 		completion = {
+			-- `kind:Function` is a filter, not a call, so no "()" after it.
+			accept = { auto_brackets = { blocked_filetypes = { "snacks_picker_input" } } },
 			list = {
 				-- Nothing is selected until you move to it, and moving to it
 				-- does not rewrite the buffer underneath you.
@@ -54,7 +61,10 @@ return {
 				end
 				return default_sources
 			end,
+			-- Picker search boxes only get kind-filter completion, never LSP/AI.
+			per_filetype = { snacks_picker_input = { "picker_kinds" } },
 			providers = {
+				picker_kinds = { name = "Kinds", module = "dotfiles.ui.picker_kinds" },
 				snippets = {
 					opts = {
 						-- No friendly-snippets dependency: this provider reads

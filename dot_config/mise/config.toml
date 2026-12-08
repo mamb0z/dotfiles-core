@@ -6,12 +6,12 @@ yes = true
 [tools]
 bun = "1.4.3"
 go = "1.27.2"
-# Stay on the LTS line; jdtls and nvim-java lag behind non-LTS releases.
-java = "25.0.4"
+# Stay on the LTS line; allow each host to resolve its latest patch release.
+java = "25"
 node = "26.12.0"
 protobuf = "36.2"
-# Held on 3.14 until 3.15 has wheels across the tooling we install.
-python = "3.14.8"
+# Stay on 3.14 until 3.15 has wheels; allow each host to resolve its latest patch.
+python = "3.14"
 # rust-analyzer is not a default component. Without it the rustup proxy in
 # ~/.cargo/bin has no binary to forward to, falls back along PATH, and can
 # land on mise's own shim -- which points back at the proxy.

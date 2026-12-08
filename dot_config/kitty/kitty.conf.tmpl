@@ -53,6 +53,9 @@ macos_show_window_title_in         window
 
 # ── Tab bar ───────────────────────────────────────────────────────────────
 tab_bar_edge top
+# Cap tab titles so long ones (Claude Code session names) can't crowd out the
+# other tabs; kitty ends a cut title with an ellipsis. 0 would mean no cap.
+tab_title_max_length            30
 
 # ── Scrollback ────────────────────────────────────────────────────────────
 # kitty stores scrollback compressed; 100k lines is cheap and means build
