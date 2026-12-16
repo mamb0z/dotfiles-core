@@ -5,7 +5,9 @@
 # Works under both multiplexers:
 #   tmux  - pass the calling pane id as $1 (see tmux.conf `bind e`)
 #   kitty - no argument; the parent window is found via remote control
+#   cmux  - no argument; the caller names its tab in YAZI_CMUX_TARGET_ID
 
+import json
 import os
 import shlex
 import subprocess
@@ -14,6 +16,7 @@ import tempfile
 
 pane_id = sys.argv[1] if len(sys.argv) > 1 else ""
 kitty_target_id = os.environ.get("YAZI_KITTY_TARGET_ID", "")
+cmux_target_id = os.environ.get("YAZI_CMUX_TARGET_ID", "")
 
 fd, tmp = tempfile.mkstemp(prefix="yazi-cwd.")
 os.close(fd)
@@ -29,6 +32,14 @@ try:
 
         if os.environ.get("TMUX") and pane_id:
             subprocess.run(["tmux", "send-keys", "-t", pane_id, f" {command}", "Enter"])
+        elif cmux_target_id:
+            # rpc instead of `cmux send`, which would expand backslashes in the path.
+            cmux = os.environ.get("CMUX_BUNDLED_CLI_PATH", "cmux")
+            params = {"surface_id": cmux_target_id, "text": f" {command}\n"}
+            subprocess.run(
+                [cmux, "rpc", "surface.send_text", json.dumps(params)],
+                stdout=subprocess.DEVNULL,
+            )
         elif kitty_target_id:
             # remote-context.py captures the exact underlying shell before
             # Yazi starts. --stdin avoids escape-sequence interpretation of

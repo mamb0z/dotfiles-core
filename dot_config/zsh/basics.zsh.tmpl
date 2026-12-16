@@ -3,6 +3,9 @@ setopt NO_BEEP
 # Commands entered with a leading space (e.g. Kitty's send_text keybindings)
 # are not saved to history.
 setopt HIST_IGNORE_SPACE
+# cmux types its shortcut commands into a shell and strips the leading space that
+# would hide them, so keep them out of the history file by name.
+HISTORY_IGNORE='(*.config/cmux/run.py*|(theme|sshm-window|tmux-picker); exit)'
 alias vi=nvim
 
 # Clear the current edit buffer, visible terminal, retained scrollback, and

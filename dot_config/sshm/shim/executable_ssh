@@ -136,6 +136,17 @@ set_tab_color() {
     "active_fg=$1" "inactive_fg=$1" >/dev/null 2>&1 || true
 }
 
+# In cmux a picked host gets its own remote workspace instead of taking over the
+# picker's tab. Only a bare destination goes this way: any extra ssh option falls
+# through to plain ssh, which understands all of them.
+if [ -z "$KITTY_WINDOW_ID" ] && [ -n "$CMUX_SURFACE_ID" ] \
+  && [ -x "$CMUX_BUNDLED_CLI_PATH" ] && [ -n "$dest" ] && [ "$#" = 1 ]; then
+  "$CMUX_BUNDLED_CLI_PATH" ssh "$dest" --focus
+  status=$?
+  report_status "$status"
+  exit "$status"
+fi
+
 if [ "$in_kitty" = 1 ] && [ -n "$dest" ]; then
   set_tab_color "$SSH_TAB_COLOR"
   # Restore on the way out. This is why ssh is run as a child rather than

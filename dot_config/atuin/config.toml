@@ -30,7 +30,15 @@ filter_mode = "workspace"
 enter_accept = false
 
 ## Keep high-volume navigation/display commands out of searchable history.
-history_filter = ["^clear$", "^ls$", "^pwd$", "^exit$"]
+## cmux types its shortcut commands into a shell, so those are dropped as well.
+history_filter = [
+  "^clear$",
+  "^ls$",
+  "^pwd$",
+  "^exit$",
+  "\\.config/cmux/run\\.py",
+  "^(theme|sshm-window|tmux-picker); exit$",
+]
 
 ## sync configuration
 auto_sync = false
