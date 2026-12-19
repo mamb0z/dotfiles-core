@@ -1,0 +1,9 @@
+/* Copied into the default Zen profile by .chezmoiscripts/run_after_40-zen-profile.sh.tmpl. */
+
+/* Glance opens by scaling a snapshot of the clicked element to fill the whole
+   panel, ignoring its aspect ratio. A text link becomes huge, vertically
+   stretched, blurry text that shows until the page paints. Hide the snapshot;
+   the zoom and fade animation still run. */
+.zen-glance-element-preview {
+  display: none !important;
+}

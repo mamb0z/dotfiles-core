@@ -1,0 +1,43 @@
+#!/usr/bin/env zsh
+# Zen names profile folders randomly, so chezmoi cannot target them directly.
+# Copy the tracked userChrome.css and user.js from ~/.config/zen into each
+# profile Zen launches by default (the Install* sections of profiles.ini).
+# Runs every apply but only writes files that differ.
+set -e
+
+source "${HOME}/.config/zsh/00-logging.zsh"
+
+src="${XDG_CONFIG_HOME:-$HOME/.config}/zen"
+{{ if eq .chezmoi.os "darwin" -}}
+zen_root="${HOME}/Library/Application Support/zen"
+{{- else -}}
+zen_root="${HOME}/.zen"
+{{- end }}
+ini="${zen_root}/profiles.ini"
+
+# No profiles.ini means Zen has never run here; it creates one on first launch.
+if [[ ! -f "$ini" ]]; then
+	debug_log "zen" "No Zen profiles.ini at ${ini}, skipping"
+	exit 0
+fi
+
+typeset -aU profiles
+profiles=(${(f)"$(awk -F= '/^\[Install/{i=1; next} /^\[/{i=0} i && $1=="Default"{print $2}' "$ini")"})
+
+if ((${#profiles} == 0)); then
+	warn_log "zen" "No default Zen profile found in ${ini}"
+	exit 0
+fi
+
+for rel in "${profiles[@]}"; do
+	profile="${zen_root}/${rel}"
+	[[ -d "$profile" ]] || { warn_log "zen" "Default profile missing: ${profile}"; continue; }
+	mkdir -p "${profile}/chrome"
+	for pair in "userChrome.css:chrome/userChrome.css" "user.js:user.js"; do
+		from="${src}/${pair%%:*}"
+		to="${profile}/${pair#*:}"
+		cmp -s "$from" "$to" && continue
+		cp "$from" "$to"
+		info_log "zen" "Updated ${to} (restart Zen to apply)"
+	done
+done
