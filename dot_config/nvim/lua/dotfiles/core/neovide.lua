@@ -3,6 +3,12 @@ if not vim.g.neovide then
 	return
 end
 
+-- Dock launches can miss the shell's config directory, so LazyGit falls back
+-- to macOS App Support and skips the shared Delta renderer settings.
+if not vim.env.XDG_CONFIG_HOME or vim.env.XDG_CONFIG_HOME == "" then
+	vim.env.XDG_CONFIG_HOME = vim.fn.expand("~/.config")
+end
+
 -- GUI launches on macOS do not reliably inherit the shell PATH.
 local path_sep = ":"
 
