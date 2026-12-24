@@ -32,6 +32,18 @@ return {
 		-- Completion-menu keys are internal to blink, not part of the global layer.
 		keymap = {
 			preset = "enter",
+			-- Blink's own fallback defers the picker's <CR>, where leaving insert mode
+			-- only takes effect on the next key, so a jump needed Enter twice.
+			-- A <Cmd> mapping confirms right away; accepting a `kind:` item still wins.
+			["<CR>"] = {
+				"accept",
+				function()
+					if vim.bo.filetype == "snacks_picker_input" then
+						return vim.keycode("<Cmd>lua require('dotfiles.ui.picker_kinds').confirm()<CR>")
+					end
+				end,
+				"fallback",
+			},
 			["<C-k>"] = { "select_prev", "fallback" },
 			["<C-j>"] = { "select_next", "fallback" },
 			["<C-b>"] = { "scroll_documentation_up", "fallback" },

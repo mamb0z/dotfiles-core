@@ -143,10 +143,106 @@ if not vim.g.nvim_preview then
 	map("n", "<leader>/", function()
 		Snacks.picker.lines()
 	end, { desc = "Search lines in buffer" })
+	-- Moves the symbol-picker cursor to the next row (dir 1) or previous row
+	-- (dir -1) that actually matched, wrapping around once; parent rows kept
+	-- only for context are skipped.
+	local function symbol_match_jump(picker, dir)
+		local list = picker.list
+		local count = list:count()
+		for step = 1, count do
+			local idx = (list.cursor - 1 + dir * step) % count + 1
+			local item = list:get(idx)
+			if item and not item.child_match_only then
+				list:_move(idx, true)
+				return
+			end
+		end
+	end
+	-- Document order hides match quality, so start on the best-scoring row;
+	-- ties follow Snacks' default order: shorter text, then document order.
+	local function select_best_symbol(picker)
+		local best, best_idx
+		for idx = 1, picker.list:count() do
+			local item = picker.list:get(idx)
+			if item and not item.child_match_only then
+				local better = not best
+					or item.score > best.score
+					or (item.score == best.score and #item.text < #best.text)
+				if better then
+					best, best_idx = item, idx
+				end
+			end
+		end
+		if best_idx then
+			picker.list:view(best_idx)
+		end
+	end
 	map("n", "<leader>s", function()
+		local symbol_picker
 		-- LuaLS reports table entries as variables, objects, arrays, and keys, so
 		-- include every symbol kind instead of hiding most of the document tree.
-		Snacks.picker.lsp_symbols({ filter = { default = true, lua = true } })
+		-- Keep each match's enclosing symbols visible while filtering. Set on the
+		-- matcher, not the source's `keep_parents`, which also turns sorting off
+		-- and so lists the parents upside down (deepest first, child last);
+		-- sorting by `idx` (document order) keeps the tree the right way up.
+		symbol_picker = Snacks.picker.lsp_symbols({
+			matcher = {
+				keep_parents = true,
+				on_done = function(matcher)
+					local picker = symbol_picker
+					if not picker or picker.closed then
+						return
+					end
+					if matcher:empty() then
+						-- Snacks keeps the last search's context marks when the filter is
+						-- cleared, which would make <C-j>/<C-k> skip real symbols.
+						for _, item in ipairs(picker.finder.items) do
+							item.child_match_only = false
+						end
+						return
+					end
+					-- Snacks selects the first match right after this callback, so wait
+					-- for that before moving; a newer search makes its own selection.
+					local tick = matcher.tick
+					vim.schedule(function()
+						if not picker.closed and matcher.tick == tick and not matcher:running() then
+							select_best_symbol(picker)
+						end
+					end)
+				end,
+			},
+			sort = { fields = { "idx" } },
+			filter = { default = true, lua = true },
+			-- <C-j>/<C-k> hop between real matches, skipping the parent rows that
+			-- keep_parents adds only as context (marked child_match_only);
+			-- <C-S-j>/<C-S-k> keep plain row-by-row movement through everything.
+			actions = {
+				next_match = function(picker)
+					symbol_match_jump(picker, 1)
+				end,
+				prev_match = function(picker)
+					symbol_match_jump(picker, -1)
+				end,
+			},
+			win = {
+				input = {
+					keys = {
+						["<c-j>"] = { "next_match", mode = { "i", "n" } },
+						["<c-k>"] = { "prev_match", mode = { "i", "n" } },
+						["<c-s-j>"] = { "list_down", mode = { "i", "n" } },
+						["<c-s-k>"] = { "list_up", mode = { "i", "n" } },
+					},
+				},
+				list = {
+					keys = {
+						["<c-j>"] = "next_match",
+						["<c-k>"] = "prev_match",
+						["<c-s-j>"] = "list_down",
+						["<c-s-k>"] = "list_up",
+					},
+				},
+			},
+		})
 	end, { desc = "Find symbols in file" })
 	-- Uppercase S keeps workspace symbols beside the document-symbol picker.
 	map("n", "<leader>S", function()
@@ -309,6 +405,8 @@ if not vim.g.nvim_preview then
 	-- Open folders through the same Yazi chooser used by the dashboard.
 	-- The directory picker confirms into the active editor window.
 	map("n", "<leader>po", project_pickers.open_directory, { desc = "Project: Open directory here" })
+	-- The dashboard no longer has a project screen to delete sessions from; <Tab> selects several here.
+	map("n", "<leader>pd", project_pickers.delete_sessions, { desc = "Project: Delete sessions" })
 	map("n", "<leader>pi", project_info.show, { desc = "Project: Info" })
 	map("n", "<leader>pl", function()
 		require("project-manager.lsp.servers").toggle()

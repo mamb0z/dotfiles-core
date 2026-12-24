@@ -57,17 +57,8 @@ opt.foldmethod = "expr"
 opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 opt.foldlevelstart = 99
 
--- Spell checking for prose
-vim.api.nvim_create_autocmd("FileType", {
-	group = group,
-	pattern = { "markdown", "gitcommit", "text" },
-	desc = "Spell check prose filetypes",
-	callback = function()
-		-- `spell` is window-local, `spelllang` buffer-local; opt_local blurred that.
-		vim.wo.spell = true
-		vim.bo.spelllang = "en_us"
-	end,
-})
+-- No Vim spell: it flagged every unknown word (zbus, NSRunLoop, src) in dev
+-- prose. typos-lsp (masonlsp.lua) flags only known misspellings instead.
 
 -- Wrap only file buffers (buftype ""): plugin views like the gitsigns blame
 -- sidebar are scratch/nofile and must stay unwrapped to line up with code.

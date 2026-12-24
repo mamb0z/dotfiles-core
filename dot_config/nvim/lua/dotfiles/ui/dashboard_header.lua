@@ -1,5 +1,5 @@
--- Dashboard pieces: the project name in block letters, a date/branch line, a
--- line of commit stats, and your recent commits.
+-- Dashboard pieces: the title in block letters with a date line, the cwd's
+-- project root, and the file row format.
 -- Built in Lua so the dashboard needs no figlet.
 local M = {}
 
@@ -200,22 +200,6 @@ local function banner(text)
 	return chunks
 end
 
---- Long names as plain caps, still graded letter by letter.
-local function plain(text)
-	text = text:upper()
-	local hls = gradient(#text)
-	local chunks = {}
-	for i = 1, #text do
-		table.insert(chunks, { text:sub(i, i), hl = hls[i] })
-	end
-	return chunks
-end
-
-local function git(root, args)
-	local result = vim.system(vim.list_extend({ "git", "-C", root }, args), { text = true }):wait()
-	return result.code == 0 and vim.trim(result.stdout) or nil
-end
-
 --- The project the cwd belongs to: the cwd itself when it has a saved
 --- session, else the marker or git root of the cwd. nil in places like ~ that
 --- are not a project.
@@ -234,7 +218,7 @@ local function find_project_root()
 	return root
 end
 
--- The home view's Continue entry asks several times per render; resolve the
+-- The home view's Open entry asks several times per render; resolve the
 -- root (and its git calls) once, then drop it when the tick ends so the next
 -- render sees a changed cwd.
 local render
@@ -248,171 +232,18 @@ function M.cwd_root()
 	return render.root
 end
 
--- The dashboard is about whichever project its view has open, never the cwd,
--- so the home view looks the same wherever nvim starts.
-local function project_root()
-	return require("dotfiles.ui.dashboard").root
-end
-
+-- Always the same title: projects open directly, so none is ever shown here.
 function M.header()
-	local root = project_root()
-	-- Repo names longer than the pane fall back to plain text rather than wrap.
-	local name = root and vim.fs.basename(root) or "nvim"
-	local text = #name <= 14 and banner(name) or plain(name)
+	local text = banner("nvim")
 	-- Each render rebuilt the gradient groups, so (re)start the sweep over them.
 	start_shimmer()
-
-	-- Just the date and branch; the greeting and username were dropped as noise.
-	local info = { os.date("%a %d %b · %H:%M") }
-	local branch = root and git(root, { "branch", "--show-current" })
-	if branch and branch ~= "" then
-		table.insert(info, " " .. branch)
-	end
 
 	return {
 		align = "center",
 		padding = 2,
-		text = vim.list_extend(text, { { "\n\n" .. table.concat(info, "  ·  "), hl = "SnacksDashboardDesc" } }),
+		-- Just the date; the greeting and username were dropped as noise.
+		text = vim.list_extend(text, { { "\n\n" .. os.date("%a %d %b · %H:%M"), hl = "SnacksDashboardDesc" } }),
 	}
-end
-
--- The dashboard re-renders on resize and on every return to it; reuse git
--- output for a minute instead of rerunning log for each render.
-local git_cache = {}
-
-local function cached_git(root, args)
-	local key = root .. "\0" .. table.concat(args, "\0")
-	local hit = git_cache[key]
-	if hit and os.time() - hit.at < 60 then
-		return hit.out
-	end
-	local out = git(root, args) or ""
-	git_cache[key] = { at = os.time(), out = out }
-	return out
-end
-
--- Stats, commits and changed files are about your own work in the repo, not
--- every contributor's.
-local function author_args(root, args)
-	local email = cached_git(root, { "config", "user.email" })
-	if email ~= "" then
-		table.insert(args, "--author=" .. email)
-	end
-	return args
-end
-
--- Outside a git repo these sections render nothing, which also hides their titles.
-local function git_root()
-	local root = project_root()
-	return root and Snacks.git.get_root(root) and root or nil
-end
-
---- One line of your commit stats in place of the old heatmap grid: this week's
---- count, the run of consecutive days ending today or yesterday, and the
---- age of the last commit.
-function M.stats()
-	local root = git_root()
-	if not root then
-		return {}
-	end
-
-	-- 90 days bounds the streak walk; a longer streak shows as "90+".
-	local days = {}
-	for day in
-		cached_git(root, author_args(root, { "log", "--since=90.days", "--format=%ad", "--date=short" })):gmatch("%S+")
-	do
-		days[day] = (days[day] or 0) + 1
-	end
-
-	local day = 24 * 60 * 60
-	local now = os.time()
-	-- Monday-based week, like most calendars; os.date("%w") is 0 for Sunday.
-	local since_monday = (tonumber(os.date("%w", now)) + 6) % 7
-	local week = 0
-	for i = 0, since_monday do
-		week = week + (days[os.date("%Y-%m-%d", now - i * day)] or 0)
-	end
-
-	-- A streak still counts if today has no commit yet but yesterday did.
-	local streak, i = 0, days[os.date("%Y-%m-%d", now)] and 0 or 1
-	while i < 90 and days[os.date("%Y-%m-%d", now - i * day)] do
-		streak, i = streak + 1, i + 1
-	end
-
-	local parts = { ("%d commit%s this week"):format(week, week == 1 and "" or "s") }
-	if streak > 1 then
-		table.insert(parts, ("%s-day streak"):format(streak >= 90 and "90+" or streak))
-	end
-	local last = cached_git(root, author_args(root, { "log", "-1", "--format=%cr" }))
-	if last ~= "" then
-		table.insert(parts, "last " .. last)
-	end
-	return { align = "center", padding = 1, text = { { table.concat(parts, "  ·  "), hl = "SnacksDashboardDesc" } } }
-end
-
--- Long subjects would spill past the pane; cut them to the given display width.
-local function truncate(s, width)
-	if vim.fn.strdisplaywidth(s) <= width then
-		return s
-	end
-	return vim.fn.strcharpart(s, 0, width - 1) .. "…"
-end
-
---- Your last few commits as plain rows: short hash, subject, relative age.
-function M.commits(limit)
-	local root = git_root()
-	if not root then
-		return {}
-	end
-	local out = cached_git(root, author_args(root, { "log", "-n", tostring(limit or 5), "--format=%h%x09%s%x09%cr" }))
-	local items = {}
-	for line in out:gmatch("[^\n]+") do
-		local hash, subject, age = line:match("^(%S+)\t(.-)\t(.*)$")
-		if hash then
-			-- "2 hours ago" -> "2 hours": the column already reads as a time.
-			age = age:gsub(" ago$", "")
-			table.insert(items, {
-				-- Desc, File and Special all link to Special in Snacks, so use
-				-- Key/Normal/Dir to keep hash, subject and age distinct.
-				text = {
-					{ hash .. " ", hl = "SnacksDashboardKey" },
-					{ truncate(subject, 40) .. " ", hl = "SnacksDashboardNormal" },
-					{ age, hl = "SnacksDashboardDir" },
-				},
-			})
-		end
-	end
-	return items
-end
-
---- `git status --short --branch` as plain rows. A terminal section would show
---- Neovim's "[Process exited 0]" line whenever its output isn't cached yet.
-function M.status(limit)
-	local root = git_root()
-	if not root then
-		return {}
-	end
-	local out = cached_git(root, { "status", "--short", "--branch", "--renames" })
-	local items = {}
-	for line in out:gmatch("[^\n]+") do
-		if #items >= (limit or 5) then
-			break
-		end
-		local branch = line:match("^## (.*)$")
-		if branch then
-			table.insert(items, { text = { { branch, hl = "SnacksDashboardKey" } } })
-		else
-			-- XY code, then the path; color the code like git's own short status.
-			local code, path = line:match("^(..) (.*)$")
-			if code then
-				local hl = code == "??" and "SnacksDashboardDir" or code:sub(1, 1) ~= " " and "Added" or "Changed"
-				table.insert(items, {
-					text = { { code .. " ", hl = hl }, { truncate(path, 40), hl = "SnacksDashboardNormal" } },
-				})
-			end
-		end
-	end
-	return items
 end
 
 --- Snacks' default file format with one change: files under the cwd show
@@ -420,11 +251,6 @@ end
 --- pane; directories (Projects) keep the ~ form so they stay recognizable.
 function M.format_file(item, ctx)
 	local fname = vim.fn.fnamemodify(item.file, item.icon == "directory" and ":~" or ":~:.")
-	-- The project view leaves the cwd alone, so show its files relative to the project.
-	local root = project_root()
-	if root and item.icon ~= "directory" and vim.startswith(item.file, root .. "/") then
-		fname = item.file:sub(#root + 2)
-	end
 	fname = ctx.width and #fname > ctx.width and vim.fn.pathshorten(fname) or fname
 	if #fname > ctx.width then
 		local dir = vim.fn.fnamemodify(fname, ":h")

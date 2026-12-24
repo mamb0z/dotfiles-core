@@ -32,6 +32,8 @@ require("dotfiles.core.options")
 -- Selection-only whitespace glyphs now come from plugins/editor/visual-whitespace.lua.
 require("dotfiles.keymaps")
 require("dotfiles.core.neovide")
+-- Mouse clicks jump the cursor without Neovide/smear-cursor trails.
+require("dotfiles.core.mouse_cursor")
 
 -- Nvim 0.12 makes lspconfig skip its legacy commands, so retain only the direct log opener.
 vim.api.nvim_create_user_command("LspLog", function()

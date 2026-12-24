@@ -4,7 +4,8 @@
 
 -- Minuet uses the gateway container created by setup.zsh; it does not probe or switch servers.
 local gateway_url = "http://127.0.0.1:4000"
-local gateway_model = "ollama/qwen2.5-coder:7b"
+-- Must match a model installed on the upstream Ollama; a missing one just yields no completions.
+local gateway_model = "ollama/qwen2.5-coder:3b"
 local api_key = vim.env.NVIM_OLLAMA_API_KEY
 if not api_key or api_key == "" then
 	-- Machines without gateway setup have no key file; Minuet still targets the same container URL.
@@ -34,8 +35,8 @@ return {
 		enabled = not vim.g.nvim_preview and vim.g.ai_completion == "minuet",
 		lazy = true,
 		opts = {
-			-- Keep routine backend notices in debug logs instead of the normal message stream.
-			notify = "debug",
+			-- Completions run constantly, so their notices and errors stay out of the messages.
+			notify = false,
 			-- Recheck pauses before a deferred completion can send its inference request.
 			enable_predicates = {
 				function()

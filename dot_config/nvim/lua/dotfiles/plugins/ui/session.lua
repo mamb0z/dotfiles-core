@@ -65,6 +65,20 @@ return {
 				project_state.set_open(true, require("project-manager.session").root())
 				-- Run after the native tab layout exists so saved tab indexes line up.
 				require("dotfiles.ui.session_state").restore()
+				-- localoptions replays `setlocal spell` from sessions saved while Vim
+				-- spell was on; typos-lsp replaced it, so keep restored windows clean.
+				for _, win in ipairs(vim.api.nvim_list_wins()) do
+					vim.wo[win][0].spell = false
+				end
+			end,
+		},
+		post_delete_cmds = {
+			function()
+				-- Redraw an open dashboard so a deleted project's row can't be opened,
+				-- which would recreate its session. Does nothing without a dashboard.
+				vim.schedule(function()
+					Snacks.dashboard.update()
+				end)
 			end,
 		},
 		no_restore_cmds = {

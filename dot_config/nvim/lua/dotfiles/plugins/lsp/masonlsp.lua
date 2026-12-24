@@ -62,7 +62,7 @@ return {
 				callback = function(ev)
 					local client = vim.lsp.get_client_by_id(ev.data.client_id)
 					if client then
-						-- Pyright owns Python hover; Ruff contributes lint fixes and import actions.
+						-- ty owns Python hover; Ruff contributes lint fixes and import actions.
 						if client.name == "ruff" then
 							client.server_capabilities.hoverProvider = false
 						end
@@ -83,11 +83,6 @@ return {
 				commands = {
 					["editor.action.showReferences"] = show_ts_references,
 				},
-			})
-
-			-- Ruff owns import organization while Pyright keeps its type diagnostics.
-			vim.lsp.config("pyright", {
-				settings = { pyright = { disableOrganizeImports = true } },
 			})
 
 			vim.lsp.config("clangd", {
@@ -161,7 +156,9 @@ return {
 					"ts_ls",
 					"lua_ls",
 					"gopls",
-					"pyright",
+					-- ty is the only Python type checker; a second one (pyright) duplicated
+					-- every symbol, reference and diagnostic.
+					"ty",
 					-- Add lint/import actions for Python and ShellCheck-backed Bash/POSIX support.
 					"ruff",
 					"bashls",
@@ -173,9 +170,14 @@ return {
 					"tailwindcss",
 					"lemminx",
 					"buf_ls",
+					-- Replaces Vim spell in every filetype: flags only known misspellings,
+					-- so identifiers and jargon in comments and prose stay unmarked.
+					"typos_lsp",
 				},
 				automatic_enable = {
-					exclude = { "jdtls" },
+					-- pyright stays excluded even if Mason still has it installed, so it can't
+					-- reattach next to ty.
+					exclude = { "jdtls", "pyright" },
 				},
 			})
 		end,

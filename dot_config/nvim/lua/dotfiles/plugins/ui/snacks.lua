@@ -122,14 +122,14 @@ return {
 		},
 		dashboard = {
 			enabled = not vim.g.nvim_preview,
-			-- Recent Files rows read relative to the cwd, or the open project.
+			-- Recent Files rows read relative to the cwd.
 			formats = {
 				file = function(item, ctx)
 					return require("dotfiles.ui.dashboard_header").format_file(item, ctx)
 				end,
 			},
-			-- Home and project views live in ui/dashboard.lua; Snacks resolves this
-			-- function on every render, so switching views is just an update.
+			-- The home view lives in ui/dashboard.lua; Snacks resolves this function
+			-- on every render, so the project list stays current.
 			-- Snacks drops pane 2 below the keys when the window is too narrow.
 			sections = {
 				function()
@@ -167,6 +167,10 @@ return {
 			win = {
 				input = { keys = { ["<c-.>"] = { "toggle_ignored", mode = { "i", "n" } } } },
 				list = { keys = { ["<c-.>"] = "toggle_ignored" } },
+				-- A preview drawn over the main window (Lines picker) copies that
+				-- window's lualine winbar, and lualine never refreshes floats,
+				-- so it showed a stale second breadcrumb under the real one.
+				preview = { wo = { winbar = "" } },
 			},
 			sources = {
 				-- Buffers use Snacks defaults now that Harpoon marks have their own menu.

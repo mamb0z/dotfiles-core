@@ -17,6 +17,14 @@ local function picker_for(buf)
 	end
 end
 
+-- Blink's <CR> mapping calls this so one Enter opens the selected item.
+function source.confirm()
+	local picker = picker_for(vim.api.nvim_get_current_buf())
+	if picker then
+		picker:action("confirm")
+	end
+end
+
 -- Count kinds over the unfiltered finder items: the filtered list would shrink
 -- to the kind being typed and hide the alternatives.
 local function kind_counts(picker)

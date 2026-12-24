@@ -18,7 +18,7 @@ return {
 		opts = {
 			formatters_by_ft = {
 				lua = { "stylua" },
-				-- Pyright's import organizing is off (masonlsp.lua) because Ruff owns it,
+				-- ty does not organize imports; Ruff owns that,
 				-- so sort imports here before formatting.
 				python = { "ruff_organize_imports", "ruff_format" },
 				javascript = prettier,

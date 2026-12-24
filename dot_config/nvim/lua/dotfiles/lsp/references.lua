@@ -2,7 +2,7 @@
 local M = {}
 
 -- gr. Language servers index more than the project: jdtls returns jdt://
--- virtual classfiles and attached JDK sources, and pyright/gopls reach into
+-- virtual classfiles and attached JDK sources, and ty/gopls reach into
 -- site-packages and the module cache. picker_scope() drops everything outside
 -- the root picker_root() resolves -- which takes every non-file:// URI with it,
 -- since vim.uri_to_fname leaves those unchanged and they cannot match the root

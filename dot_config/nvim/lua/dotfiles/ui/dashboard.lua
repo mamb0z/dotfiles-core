@@ -1,7 +1,5 @@
--- Two-step dashboard: a home view that looks the same in every directory, and a
--- project view opened from it with that project's actions and git context.
--- Opening a project view only changes what is drawn. Nothing chdirs or touches
--- a session until one of its actions runs, so Back is just a redraw.
+-- The dashboard: one home view that looks the same in every directory. Picking
+-- a project opens it straight away; there is no per-project screen in between.
 local M = {}
 
 local header = require("dotfiles.ui.dashboard_header")
@@ -21,25 +19,6 @@ local function projects()
 	end
 	return projects_cache
 end
-
---- One project's saved sessions, one per branch; empty when it has none.
-local function project_sessions(root)
-	for _, project in ipairs(projects()) do
-		if project.root == root then
-			return project.sessions
-		end
-	end
-	return {}
-end
-
---- The session project-manager would restore for `root` on its current branch.
-local function current_session(root)
-	local ok, entry = pcall(require("project-manager.session").find, root)
-	return ok and entry or nil
-end
-
---- The project the view has open; nil on the home view.
-M.root = nil
 
 -- Kept from the original module: core/autocmds.lua opens the dashboard here.
 function M.show()
@@ -66,25 +45,15 @@ function M.show()
 end
 
 local function dashboard_bufs()
-	-- The Git Status terminal carries the dashboard filetype too; skip it.
+	-- Terminal sections carry the dashboard filetype too; skip them.
 	return vim.tbl_filter(function(buf)
 		return vim.bo[buf].filetype == "snacks_dashboard" and vim.bo[buf].buftype ~= "terminal"
 	end, vim.api.nvim_list_bufs())
 end
 
-function M.open(root)
-	M.root = root
-	Snacks.dashboard.update()
-end
-
-function M.back()
-	M.root = nil
-	Snacks.dashboard.update()
-end
-
-local group = vim.api.nvim_create_augroup("dotfiles_dashboard_views", { clear = true })
--- Snacks maps each render's keys but never unmaps the last render's, so a
--- project view's `d` would still delete a session from the home view.
+local group = vim.api.nvim_create_augroup("dotfiles_dashboard_keys", { clear = true })
+-- Snacks never unmaps the previous render's keys, so without this a row that
+-- disappears (such as `s` after :cd) would keep its key working.
 vim.api.nvim_create_autocmd("User", {
 	group = group,
 	pattern = "SnacksDashboardUpdatePre",
@@ -98,8 +67,6 @@ vim.api.nvim_create_autocmd("User", {
 		end
 	end,
 })
--- <BS> works as Back too; it is mapped here because a `<BS>` key column would
--- render as literal text in the menu.
 vim.api.nvim_create_autocmd("User", {
 	group = group,
 	pattern = "SnacksDashboardUpdatePost",
@@ -114,24 +81,10 @@ vim.api.nvim_create_autocmd("User", {
 				end
 			end
 		end
-		if not M.root then
-			return
-		end
-		for _, buf in ipairs(dashboard_bufs()) do
-			vim.keymap.set("n", "<bs>", M.back, { buffer = buf, nowait = true, desc = "Dashboard action" })
-		end
-	end,
-})
--- Coming back to the dashboard later (closing every buffer) starts at home,
--- not on whichever project was open an hour ago.
-vim.api.nvim_create_autocmd("User", {
-	group = group,
-	pattern = "SnacksDashboardClosed",
-	callback = function()
-		M.root = nil
 	end,
 })
 
+-- Restores the current branch's session, or starts a fresh one without it.
 local function open_root(root)
 	require("project-manager.launch").open_root(root)
 end
@@ -152,12 +105,12 @@ local function pick_project()
 		format = function(item)
 			return { { item.name .. "  " }, { vim.fn.fnamemodify(item.root, ":~"), "Comment" } }
 		end,
-		-- Choosing a project opens its view rather than restoring straight away.
+		-- Scheduled so the picker is fully closed before the session replaces the layout.
 		confirm = function(picker, item)
 			picker:close()
 			if item then
 				vim.schedule(function()
-					M.open(item.root)
+					open_root(item.root)
 				end)
 			end
 		end,
@@ -169,14 +122,14 @@ local function home_keys()
 	-- cwd_root() already prefers a cwd with its own saved session over the
 	-- marker root, so `nvim` from a subdirectory still finds its project.
 	local cwd_root = header.cwd_root()
-	-- `s` opens the cwd's project view, where `s` again restores: `ss` restores.
+	-- `s` goes straight into the cwd's project, with no second key to confirm.
 	if cwd_root then
 		table.insert(keys, {
 			icon = " ",
 			key = "s",
 			desc = "Open " .. vim.fs.basename(cwd_root),
 			action = function()
-				M.open(cwd_root)
+				open_root(cwd_root)
 			end,
 		})
 	end
@@ -212,7 +165,7 @@ local function project_list(limit)
 			icon = "directory",
 			autokey = true,
 			action = function()
-				M.open(project.root)
+				open_root(project.root)
 			end,
 		})
 		if #items >= limit then
@@ -222,7 +175,8 @@ local function project_list(limit)
 	return items
 end
 
-local function home()
+--- The dashboard's sections, rebuilt on every render.
+function M.sections()
 	return {
 		header.header(),
 		home_keys(),
@@ -230,131 +184,6 @@ local function home()
 		-- Not scoped to the cwd: home is meant to look the same everywhere.
 		{ pane = 2, icon = " ", title = "Recent Files", section = "recent_files", indent = 2, padding = 1 },
 	}
-end
-
-local function pick_branch(root, current)
-	local others = vim.tbl_filter(function(s)
-		return not current or s.entry.session_name ~= current.session_name
-	end, project_sessions(root))
-	vim.ui.select(others, {
-		prompt = "Restore branch session",
-		format_item = function(s)
-			return s.branch ~= "" and s.branch or "(no branch)"
-		end,
-	}, function(choice)
-		if choice then
-			require("project-manager.launch").open_session(choice.entry.session_name)
-		end
-	end)
-end
-
-local function project_keys(root)
-	local current = current_session(root)
-	local is_git = Snacks.git.get_root(root) ~= nil
-	local branch_count = #project_sessions(root) - (current and 1 or 0)
-	local keys = {
-		gap = 1,
-		padding = 1,
-		-- open_root restores the current branch's session or starts a fresh one.
-		{
-			icon = " ",
-			key = "s",
-			desc = current and "Restore Session" or "Start Session",
-			action = function()
-				open_root(root)
-			end,
-		},
-		{
-			icon = " ",
-			key = "b",
-			desc = "Other Branches",
-			enabled = branch_count > 0,
-			action = function()
-				pick_branch(root, current)
-			end,
-		},
-		-- Pickers take the root as cwd so browsing a project never chdirs.
-		{
-			icon = " ",
-			key = "f",
-			desc = "Find Files",
-			action = function()
-				Snacks.picker.files({ cwd = root })
-			end,
-		},
-		{
-			icon = " ",
-			key = "/",
-			desc = "Grep",
-			action = function()
-				Snacks.picker.grep({ cwd = root })
-			end,
-		},
-		{
-			icon = " ",
-			key = "g",
-			desc = "Lazygit",
-			enabled = is_git,
-			action = function()
-				Snacks.lazygit({ cwd = root })
-			end,
-		},
-		{
-			icon = " ",
-			key = "d",
-			desc = "Delete Session",
-			enabled = current ~= nil,
-			action = function()
-				if vim.fn.confirm("Delete this project's session?", "&Yes\n&No", 2) == 1 then
-					require("auto-session").delete_session_file(current.path, current.display_name)
-					Snacks.dashboard.update()
-				end
-			end,
-		},
-		{ icon = " ", key = "-", desc = "Back", action = M.back },
-		-- Same Quit as home: switching views unmaps home's `q`, which had
-		-- replaced Snacks' own `q`, so without this entry q did nothing here.
-		{ icon = " ", key = "q", desc = "Quit", action = ":qa" },
-	}
-	return keys
-end
-
-local function project(root)
-	return {
-		header.header(),
-		project_keys(root),
-		-- One file list is enough: Recently Changed mostly repeated these rows.
-		{ pane = 2, icon = " ", title = "Recent Files", section = "recent_files", cwd = root, indent = 2, padding = 1 },
-		{
-			pane = 2,
-			icon = " ",
-			title = "Git Status",
-			-- Text rows instead of a terminal section, which printed "[Process exited 0]".
-			indent = 2,
-			padding = 1,
-			header.status(5),
-		},
-		-- Commits sit at the bottom of the second pane, with their stats line
-		-- under them as a summary; the wrapper hands stats its pane.
-		{
-			pane = 2,
-			icon = " ",
-			title = "Recent Commits",
-			indent = 2,
-			padding = 1,
-			header.commits(5),
-		},
-		{ pane = 2, header.stats() },
-	}
-end
-
---- The current view's sections, rebuilt on every render.
-function M.sections()
-	-- A project deleted or moved while its view is open falls back to home.
-	if M.root and vim.fn.isdirectory(M.root) ~= 1 then
-		M.root = nil
-	end
-	return M.root and project(M.root) or home()
 end
 
 return M

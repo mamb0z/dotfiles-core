@@ -26,5 +26,9 @@ return {
 		-- The dashboard hides its cursor (see snacks.lua); a smear moving
 		-- between its keys would bring a visible cursor back.
 		filetypes_disabled = { "snacks_dashboard" },
+
+		-- A click lands the cursor where the eye already is, so jump instead of
+		-- trailing; replaces the old enable/disable toggle in core/mouse_cursor.lua.
+		smear_on_mouse = false,
 	},
 }
