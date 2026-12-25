@@ -22,6 +22,25 @@ local explorer_click = vim.schedule_wrap(function(picker, row)
 end)
 
 local function setup_explorer_mouse()
+	-- Snacks rewrites the list on scroll. Paint the hovered row on each
+	-- redraw so it stays under the pointer without changing the selection.
+	local ns = vim.api.nvim_create_namespace("explorer_mouse")
+	local move = vim.keycode("<MouseMove>")
+	local win, line
+	vim.api.nvim_set_decoration_provider(ns, {
+		on_win = function(_, w, buf)
+			if w == win and (vim.api.nvim_buf_get_lines(buf, line - 1, line, false)[1] or "") ~= "" then
+				vim.api.nvim_buf_set_extmark(buf, ns, line - 1, 0, {
+					end_row = line,
+					hl_group = "SnacksPickerListCursorLine",
+					hl_eol = true,
+					ephemeral = true,
+				})
+			end
+			return false
+		end,
+	})
+
 	-- Own the whole gesture so neither drags nor repeat clicks steal focus.
 	local events = {}
 	for _, prefix in ipairs({ "", "2-", "3-", "4-" }) do
@@ -31,6 +50,21 @@ local function setup_explorer_mouse()
 	end
 	local held, row
 	vim.on_key(function(key)
+		if key == move then
+			local m = vim.fn.getmousepos()
+			local target = m.line > 0 and vim.b[vim.api.nvim_win_get_buf(m.winid)].snacks_explorer and m.winid
+			if target ~= win or (win and m.line ~= line) then
+				local old, previous = win, line
+				win, line = target, m.line
+				if old and vim.api.nvim_win_is_valid(old) then
+					vim.api.nvim__redraw({ win = old, range = { previous - 1, previous } })
+				end
+				if win then
+					vim.api.nvim__redraw({ win = win, range = { line - 1, line } })
+				end
+			end
+			return
+		end
 		local event = events[key]
 		if event == "LeftMouse" then
 			local mouse = vim.fn.getmousepos()
@@ -51,7 +85,7 @@ local function setup_explorer_mouse()
 			held = nil
 		end
 		return ""
-	end, vim.api.nvim_create_namespace("explorer_mouse"))
+	end, ns)
 end
 
 return {

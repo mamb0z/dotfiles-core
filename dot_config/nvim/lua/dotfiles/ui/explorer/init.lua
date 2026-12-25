@@ -8,6 +8,8 @@ local project_root = require("project-manager.root")
 local active_roots = {}
 local active_paths = {}
 local session_open = {}
+-- Mouse reporting is global. Restore the previous setting after the last tree closes.
+local saved_mousemove
 
 local function current_buffer_path(bufnr)
 	local path = vim.api.nvim_buf_get_name(bufnr)
@@ -136,12 +138,21 @@ function M.show(on_show)
 		cwd = root,
 		enter = false,
 		on_close = function()
+			if saved_mousemove ~= nil and #Snacks.picker.get({ source = "explorer", tab = false }) == 1 then
+				vim.o.mousemoveevent = saved_mousemove
+				saved_mousemove = nil
+			end
 			-- Shutdown is not a user request to forget that this tab had an Explorer.
 			if vim.v.exiting == vim.NIL then
 				session_open[tabpage] = false
 			end
 		end,
 		on_show = function(picker)
+			-- Listen for hover only while a sidebar is open.
+			if saved_mousemove == nil then
+				saved_mousemove = vim.o.mousemoveevent
+				vim.o.mousemoveevent = true
+			end
 			vim.b[picker.list.win.buf].snacks_explorer = true
 			if path then
 				Snacks.explorer.reveal({ file = path })
