@@ -68,6 +68,9 @@ for name, spec in pairs({
 	NormalFloat = { fg = p.fg, bg = theme.surface },
 	FloatBorder = { fg = theme.border, bg = theme.surface },
 	FloatTitle = { fg = accent, bg = theme.surface, bold = true },
+	-- Keep Dropbar on the editor background even when focus moves to another split.
+	WinBar = { fg = theme.muted, bg = p.bg },
+	WinBarNC = { fg = comment, bg = p.bg },
 	WinSeparator = { fg = theme.border, bg = p.bg },
 	VertSplit = { link = "WinSeparator" },
 	CursorLine = { bg = theme.cursorline },
