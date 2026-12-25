@@ -3,16 +3,29 @@
 
 local current_file="{{ .chezmoi.homeDir }}/.config/tmux/themes/current.conf"
 local tmux_content="# Tmux theme: $_DOTFILES_THEME_NAME
-set -g status-style \"fg=$ui_fg,bg=$ui_inactive\"
-set -g window-status-format \"#[bg=$ui_border,fg=$ui_fg]  #I #{?#{==:#{pane_current_command},zsh},zsh,#{=25:pane_title}}  \"
-set -g window-status-current-format \"#[bg=$ui_active,fg=$ui_bg,bold]  #I #{?#{==:#{pane_current_command},zsh},zsh,#{=25:pane_title}}  \"
-set -g pane-border-style \"fg=$ui_border\"
-set -g pane-active-border-style \"fg=$ui_active\"
-set -g message-style \"fg=$ui_fg,bg=$ui_inactive\"
-set -g mode-style \"fg=$ui_bg,bg=$ui_active\""
+set -g status-style \"fg=$theme_ui_fg,bg=$theme_ui_surface\"
+set -g window-status-format \"#[bg=$theme_ui_surface,fg=$theme_ui_fg]  #I #{?#{==:#{pane_current_command},zsh},zsh,#{=25:pane_title}}  \"
+set -g window-status-current-format \"#[bg=$theme_ui_cyan,fg=$theme_ui_on_cyan,bold]  #I #{?#{==:#{pane_current_command},zsh},zsh,#{=25:pane_title}}  \"
+set -g pane-border-style \"fg=$theme_ui_border\"
+set -g pane-active-border-style \"fg=$theme_ui_cyan\"
+set -g message-style \"fg=$theme_ui_fg,bg=$theme_ui_surface\"
+set -g mode-style \"fg=$theme_ui_on_cyan,bg=$theme_ui_cyan\""
 
-mkdir -p "$(dirname "$current_file")"
+# Publish complete styles before asking any live server to read them.
+local changed=0 socket
 if [[ ! -f "$current_file" ]] || [[ "$(< "$current_file")" != "$tmux_content" ]]; then
-  print -r -- "$tmux_content" > "$current_file"
-  [[ -n "$TMUX" ]] && tmux source-file "$current_file" 2>/dev/null
+  _theme_write "$current_file" "$tmux_content" || return 1
+  changed=1
 fi
+
+# Desktop shortcuts run outside tmux. Include named servers and custom -S sessions.
+if (( $+commands[tmux] )) && { (( changed )) || [[ "$_DOTFILES_THEME_APPLY_REASON" == command ]]; }; then
+  local -aU sockets
+  sockets=( "${TMUX_TMPDIR:-/tmp}/tmux-$UID"/*(N=) )
+  [[ -n "$TMUX" ]] && sockets+=( "${TMUX%%,*}" )
+  for socket in "${sockets[@]}"; do
+    tmux -S "$socket" list-sessions &>/dev/null || continue
+    tmux -S "$socket" source-file "$current_file" || return 1
+  done
+fi
+return 0

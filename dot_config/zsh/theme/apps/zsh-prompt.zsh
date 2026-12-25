@@ -24,11 +24,14 @@
 # Theme colors are refreshed whenever the theme integration is sourced. Prompt
 # state and hook/widget ownership are initialized only once below, so a runtime
 # theme switch cannot reset command numbering or disturb Kitty's hook ordering.
-# starship reads the palette from the terminal instead, so it needs nothing here.
-typeset -g _prompt_muted_color="$theme_ui_muted"
-typeset -g _prompt_dir_color="$prompt_dir"
-typeset -g _prompt_unstaged_color="$prompt_unstaged"
-typeset -g _prompt_arrow_color="$prompt_arrow"
+# Starship and the fallback use the same contrast-adjusted prompt colors.
+typeset -g _prompt_muted_color="$theme_ui_prompt_muted"
+typeset -g _prompt_dir_color="$theme_ui_prompt_blue"
+typeset -g _prompt_unstaged_color="$theme_ui_prompt_red"
+typeset -g _prompt_arrow_color="$theme_ui_prompt_magenta"
+if [[ -f "$_DOTFILES_THEME_CACHE_DIR/starship.toml" ]]; then
+  export STARSHIP_CONFIG="$_DOTFILES_THEME_CACHE_DIR/starship.toml"
+fi
 
 # Render the active line once per prompt and keep the result, rather than
 # leaving a live `$(starship prompt)` in PROMPT: the transient collapse swaps
@@ -100,19 +103,8 @@ _prompt_precmd() {
     print -rP -- "%F{$_prompt_muted_color}⏱ ${time_str}%f"$'\n'
   fi
 
-  # Other terminals can change persisted state; refresh only this shell's consumers.
-  local persisted_theme=""
-  [[ -f "$_DOTFILES_THEME_FILE" ]] && persisted_theme="$(< "$_DOTFILES_THEME_FILE")"
-  if [[ -n "$persisted_theme" && "$persisted_theme" != "$_DOTFILES_THEME_NAME" ]]; then
-    if _load_theme_colors "$persisted_theme"; then
-      _prompt_muted_color="$theme_ui_muted"
-      _prompt_dir_color="$theme_ui_blue"
-      _prompt_unstaged_color="$theme_ui_red"
-      _prompt_arrow_color="$theme_ui_magenta"
-      source "$_theme_dir/apps/fzf.zsh"
-      source "$_theme_dir/apps/diagram.zsh"
-    fi
-  fi
+  # Reset and same-name reimports change the snapshot even without a new preference.
+  _theme_sync_shell
   _prompt_render_active
 }
 

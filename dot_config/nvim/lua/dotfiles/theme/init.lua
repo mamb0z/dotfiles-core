@@ -136,7 +136,41 @@ local function parse_theme(theme_name)
 	return theme
 end
 
+-- The resolved snapshot also exists in system mode and after a live reset.
+-- Read colors as data so a GUI launch needs neither Zsh nor a populated cache.
+local function read_active()
+	local file = io.open(state_file() .. "-active", "r")
+	if not file then
+		return nil
+	end
+	local name = file:read("*l")
+	file:read("*l") -- Previous selection is only used by the shell.
+	local mode = file:read("*l")
+	local raw, roles = {}, {}
+	for line in file:lines() do
+		local key, value = line:match("^([%w_]+)=(#%x%x%x%x%x%x)$")
+		if key then
+			local role = key:match("^theme_ui_(.+)$")
+			if role then
+				roles[role] = value:lower()
+			elseif palette_keys[key] then
+				raw[key] = value:lower()
+			end
+		end
+	end
+	file:close()
+	if name and raw.bg and raw.fg and roles.terminal_fg and (mode == "dark" or mode == "light") then
+		return { name = name, mode = mode, palette = raw, roles = roles }
+	end
+end
+
 function M.resolve()
+	local active = read_active()
+	if active then
+		return palette.resolve(active)
+	end
+
+	-- Older installations may have only a persisted Gogh import.
 	local theme_name = read_theme_name()
 	local parsed = theme_name and parse_theme(theme_name) or nil
 

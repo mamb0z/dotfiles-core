@@ -136,6 +136,8 @@ end
 function M.resolve(theme)
 	theme = theme or {}
 	local raw = theme.palette or {}
+	-- Shared roles take precedence. Keep standalone startup and legacy imports usable.
+	local roles = theme.roles or {}
 	local colors = {}
 
 	for _, name in ipairs(ansi_keys) do
@@ -148,17 +150,18 @@ function M.resolve(theme)
 	colors.fg = raw.fg or raw.ui_fg or M.defaults.fg
 	-- Guard Normal text at the shared palette boundary so every editor surface
 	-- starts with readable foreground/background contrast.
-	colors.fg = M.ensure_contrast(colors.fg, colors.bg, 4.5)
+	colors.fg = roles.terminal_fg or M.ensure_contrast(colors.fg, colors.bg, 4.5)
 
 	local mode = resolve_mode(theme.background or theme.mode, colors.bg)
 	local syntax = {}
 	for _, name in ipairs({ "red", "green", "yellow", "blue", "magenta", "cyan" }) do
 		-- Normal ANSI colors softened toward text avoid fluorescent code; bright slots stay terminal-only.
-		syntax[name] = M.ensure_contrast(M.blend(colors[name], colors.fg, 0.75), colors.bg, 4.5)
+		syntax[name] = roles["syntax_" .. name]
+			or M.ensure_contrast(M.blend(colors[name], colors.fg, 0.75), colors.bg, 4.5)
 	end
 
 	local accents = {
-		normal = M.ensure_contrast(raw.ui_accent or raw.ui_active or syntax.blue, colors.bg, 4.5),
+		normal = roles.blue or M.ensure_contrast(raw.ui_accent or raw.ui_active or syntax.blue, colors.bg, 4.5),
 		insert = syntax.green,
 		visual = syntax.magenta,
 		replace = syntax.red,
@@ -179,25 +182,34 @@ function M.resolve(theme)
 		syntax = syntax,
 		accents = accents,
 		-- Terminal gray slots can equal normal text; derive editor hierarchy instead.
-		comment = M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.55), colors.bg, 4.5),
-		muted = M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.65), colors.bg, 4.5),
-		guide = M.blend(colors.fg, colors.bg, 0.22),
+		comment = roles.prompt_muted or M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.55), colors.bg, 4.5),
+		muted = roles.prompt_muted or M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.65), colors.bg, 4.5),
+		guide = roles.guide or M.blend(colors.fg, colors.bg, 0.22),
 		-- Borders are structural rather than prose, so the 3:1 UI-component floor applies.
-		border = M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.35), colors.bg, 3),
-		cursorline = M.blend(colors.fg, colors.bg, 0.055),
-		surface = M.blend(colors.fg, colors.bg, 0.09),
-		surface_high = M.blend(colors.fg, colors.bg, 0.16),
-		selection = M.blend(accents.normal, colors.bg, 0.30),
-		inactive = M.blend(colors.fg, colors.bg, 0.22),
-		section_bg = M.blend(colors.fg, colors.bg, 0.07),
-		section_alt = M.blend(colors.fg, colors.bg, 0.07),
+		border = roles.border or M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.35), colors.bg, 3),
+		cursorline = roles.cursorline or M.blend(colors.fg, colors.bg, 0.055),
+		surface = roles.surface or M.blend(colors.fg, colors.bg, 0.09),
+		surface_high = roles.surface_high or M.blend(colors.fg, colors.bg, 0.16),
+		selection = roles.selection or M.blend(accents.normal, colors.bg, 0.30),
+		inactive = roles.guide or M.blend(colors.fg, colors.bg, 0.22),
+		section_bg = roles.surface or M.blend(colors.fg, colors.bg, 0.07),
+		section_alt = roles.surface or M.blend(colors.fg, colors.bg, 0.07),
 	}
 
 	-- Selected rows have their own foreground so light and dark palettes both work.
-	resolved.selection_fg = M.ensure_contrast(colors.fg, resolved.selection, 4.5)
+	resolved.selection_fg = roles.selection_fg or M.ensure_contrast(colors.fg, resolved.selection, 4.5)
 	resolved.accent_foregrounds = {}
+	-- Mode badges pair each shared accent with its own readable label.
+	local labels = {
+		normal = roles.on_blue,
+		insert = roles.on_syntax_green,
+		visual = roles.on_syntax_magenta,
+		replace = roles.on_syntax_red,
+		command = roles.on_syntax_yellow,
+		terminal = roles.on_syntax_cyan,
+	}
 	for name, accent in pairs(accents) do
-		resolved.accent_foregrounds[name] = best_foreground(colors.bg, colors.fg, accent)
+		resolved.accent_foregrounds[name] = labels[name] or best_foreground(colors.bg, colors.fg, accent)
 	end
 
 	return resolved

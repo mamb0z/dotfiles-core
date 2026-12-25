@@ -20,6 +20,8 @@ _theme_apply_fingerprint() {
   local -a files mtimes
   files=(
     "$_theme_dir/apps"/*.zsh(N)
+    # A layout edit needs a fresh Starship copy even if the colors stayed the same.
+    "$_theme_dir/../starship.toml"(N)
     "$_theme_dir/ui-colors.py"
     "$_DOTFILES_GOGH_THEMES_DIR/${_DOTFILES_THEME_NAME}.sh"
   )
@@ -48,15 +50,25 @@ _apply_theme() {
     fi
   fi
 
+  # A clean source stamp cannot tell us whether an app deleted its generated file.
+  if (( skip_disk )); then
+    local dir="{{ .chezmoi.homeDir }}/.config" output
+    local -a outputs
+    outputs=( "$dir"/{bat/config,delta/themes.gitconfig,kitty/current-theme.conf,tmux/themes/current.conf,yazi/theme.toml}
+              "{{ .chezmoi.homeDir }}/.claude/themes/dotfiles.json" )
+    [[ -f "$dir/starship.toml" ]] && outputs+=( "$_DOTFILES_THEME_CACHE_DIR/starship.toml" )
+    [[ -f "$dir/eza/eza-themes/themes/default.yml" ]] && outputs+=( "$dir/eza/theme.yml" )
+    for output in "${outputs[@]}"; do
+      [[ -s "$output" ]] || { skip_disk=0; break; }
+    done
+  fi
   for f in "$_theme_dir/apps"/*.zsh; do
     [[ -f "$f" ]] || continue
     if (( skip_disk )) && (( ! ${_DOTFILES_THEME_SHELL_ADAPTERS[(Ie)${f:t}]} )); then
       continue
     fi
-    if [[ "${f:t}" == tmux.zsh ]]; then
-      # Retain the existing tmux adapter behavior without changing its return conventions.
-      source "$f"
-    elif ! source "$f"; then
+    # tmux now reports write failures like the other adapters.
+    if ! source "$f"; then
       warn_log "theme" "Failed adapter: ${f:t}"
       failed=1
     fi
@@ -91,68 +103,121 @@ _apply_theme_for() {
   return $apply_status
 }
 
-theme() {
-  local arg="${1:-}"
-  local theme_name
-  local refresh=0
+# Publish colors with the resolved name so GUI editors need no shell environment.
+_theme_publish() {
+  local reason="$1" active="" previous="" snapshot key
+  local -a lines
+  [[ -f "$_DOTFILES_THEME_ACTIVE" ]] && active="$(< "$_DOTFILES_THEME_ACTIVE")"
+  lines=("${(@f)active}")
+  previous="${lines[2]:--}"
+  if [[ -n "$lines[1]" && "$lines[1]" != "$_DOTFILES_THEME_NAME" ]]; then
+    previous="$lines[1]"
+  fi
+  snapshot="$_DOTFILES_THEME_NAME
+$previous
+$_DOTFILES_THEME_MODE
+$_DOTFILES_THEME_ROLES"
+  # Preserve all sixteen terminal slots alongside the adjusted UI roles.
+  for key in bg fg black red green yellow blue magenta cyan white bright_{black,red,green,yellow,blue,magenta,cyan,white}; do
+    snapshot+=$'\n'"${key}=${(P)key}"
+  done
+  if [[ "$snapshot" != "$active" ]]; then
+    _theme_write "$_DOTFILES_THEME_ACTIVE" "$snapshot" || return 1
+  fi
+  typeset -g _DOTFILES_THEME_SNAPSHOT="$snapshot"
+  _apply_theme_for "$reason"
+}
 
-  if [[ $# -gt 1 ]]; then
-    error_log "theme" "Usage: theme [name|refresh|reset|status]"
+# Refresh shell-local consumers only. The initiating shell already updated disk.
+_theme_sync_shell() {
+  local active f
+  [[ -s "$_DOTFILES_THEME_ACTIVE" ]] || return 0
+  active="$(< "$_DOTFILES_THEME_ACTIVE")"
+  [[ "$active" != "$_DOTFILES_THEME_SNAPSHOT" ]] || return 0
+  _load_theme_colors "${active%%$'\n'*}" || return 1
+  for f in "${_DOTFILES_THEME_SHELL_ADAPTERS[@]}"; do
+    source "$_theme_dir/apps/$f" || return 1
+  done
+  typeset -g _DOTFILES_THEME_SNAPSHOT="$active"
+}
+
+# Store canonical names so favorites work offline without the catalog.
+_theme_favorite() {
+  local action="$1" name="$_DOTFILES_THEME_NAME" item
+  local -aU names
+  [[ -n "$name" ]] || return 1
+  if [[ -f "$_DOTFILES_THEME_FAVORITES" ]]; then
+    for item in "${(@f)$(< "$_DOTFILES_THEME_FAVORITES")}"; do
+      [[ -n "$item" && "$item" != "$name" ]] && names+=("$item")
+    done
+  fi
+  [[ "$action" == favorite ]] && names+=("$name")
+  _theme_write "$_DOTFILES_THEME_FAVORITES" "${(F)names}" || return 1
+  info_log theme "$action: $name"
+}
+
+theme() {
+  local arg="${1:-}" theme_name="" REPLY="" active
+  local -a lines
+  local usage="Usage: theme [name|refresh|reset|status|previous|favorite|unfavorite|favorites]"
+  if (( $# > 1 )); then
+    error_log theme "$usage"
     return 1
   fi
 
   case "$arg" in
-    "") ;;
-    refresh) refresh=1 ;;
     status)
       echo "Theme: $_DOTFILES_THEME_NAME"
       echo "Mode: $_DOTFILES_THEME_MODE"
       [[ -f "$_DOTFILES_THEME_FILE" ]] && echo "Persisted: yes" || echo "Persisted: no (using system)"
-      return 0
-      ;;
-    reset)
-      rm -f "$_DOTFILES_THEME_FILE"
-      _init_theme
-      info_log "theme" "Reset to system theme: $_DOTFILES_THEME_NAME ($_DOTFILES_THEME_MODE mode)"
-      return 0
-      ;;
-    *)
-      # An already-imported theme name (e.g. from the Noctalia `colors-changed`
-      # hook, which resolves its own palette to a Gogh name before calling us)
-      # applies directly instead of going through the interactive picker.
-      if _theme_color_file "$arg" >/dev/null; then
-        theme_name="$arg"
-      else
-        error_log "theme" "Usage: theme [name|refresh|reset|status]"
-        return 1
+      return 0 ;;
+    favorite|unfavorite) _theme_favorite "$arg"; return $? ;;
+    favorites)
+      if [[ ! -s "$_DOTFILES_THEME_FAVORITES" || -z "$(< "$_DOTFILES_THEME_FAVORITES")" ]]; then
+        info_log theme "No favorites yet. Run theme favorite to add the current palette."
+        return 0
       fi
-      ;;
+      _gogh_require_command fzf || return 1
+      theme_name=$(fzf --prompt='Favorite theme: ' --height=50% --reverse < "$_DOTFILES_THEME_FAVORITES") || {
+        local rc=$?
+        (( rc == 1 || rc == 130 )) && return 0
+        return $rc
+      } ;;
+    previous)
+      # History comes from the last global switch, even across terminals.
+      [[ -f "$_DOTFILES_THEME_ACTIVE" ]] && active="$(< "$_DOTFILES_THEME_ACTIVE")"
+      lines=("${(@f)active}")
+      theme_name="$lines[2]"
+      if [[ -z "$theme_name" || "$theme_name" == - ]]; then
+        error_log theme "No previous theme yet"
+        return 1
+      fi ;;
+    reset) theme_name="$(_theme_default)" ;;
+    ""|refresh)
+      local refresh=0
+      [[ "$arg" == refresh ]] && refresh=1
+      _gogh_pick_and_import "$refresh" || return $?
+      theme_name="$REPLY"
+      [[ -n "$theme_name" ]] || return 0 ;;
+    *)
+      # A slug or display name is enough for first use. Imported names stay offline.
+      theme_name="gogh-$(_gogh_slug "${arg#gogh-}")"
+      [[ "$theme_name" != gogh- ]] || { error_log theme "$usage"; return 1; } ;;
   esac
 
-  if [[ -z "$theme_name" ]]; then
-    _gogh_pick_and_import "$refresh" || return $?
-    theme_name="$REPLY"
-    [[ -z "$theme_name" ]] && return 0
-  fi
-
-  _load_theme_colors "$theme_name" || {
-    error_log "theme" "Failed to load theme '$theme_name'"
-    return 1
-  }
-
-  # Publish complete state before notifying Neovim, which rereads this file.
-  mkdir -p "$(dirname "$_DOTFILES_THEME_FILE")" || return 1
-  local state_temp
-  state_temp=$(mktemp "${_DOTFILES_THEME_FILE}.XXXXXX") || return 1
-  if ! print -r -- "$theme_name" > "$state_temp" || ! mv -f "$state_temp" "$_DOTFILES_THEME_FILE"; then
-    rm -f "$state_temp"
+  # Resolve before removing a preference, so an offline reset can safely fail.
+  if ! _ensure_theme_available "$theme_name" || ! _load_theme_colors "$theme_name"; then
+    error_log theme "Failed to load theme '$theme_name'"
     return 1
   fi
-
-  _apply_theme_for command || {
-    error_log "theme" "Theme saved, but some apps failed to update; rerun theme $theme_name to retry."
+  if [[ "$arg" == reset ]]; then
+    rm -f "$_DOTFILES_THEME_FILE" || return 1
+  else
+    _theme_write "$_DOTFILES_THEME_FILE" "$theme_name" || return 1
+  fi
+  _theme_publish command || {
+    error_log theme "Some apps failed to update. Retry with theme $arg."
     return 1
   }
-
-  info_log "theme" "Switched to: $_DOTFILES_THEME_NAME ($_DOTFILES_THEME_MODE mode)"
+  info_log theme "Switched to: $_DOTFILES_THEME_NAME ($_DOTFILES_THEME_MODE mode)"
 }

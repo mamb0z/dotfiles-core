@@ -3,6 +3,10 @@
 
 _DOTFILES_THEME_FILE="${XDG_STATE_HOME:-{{ .chezmoi.homeDir }}/.local/state}/dotfiles/theme"
 
+# The preference can be absent in system mode, but live apps always need a name.
+_DOTFILES_THEME_ACTIVE="${_DOTFILES_THEME_FILE}-active"
+_DOTFILES_THEME_FAVORITES="${_DOTFILES_THEME_FILE}-favorites"
+
 # Gogh is the single palette source. Its validated catalog is cached on demand,
 # and selected palettes are compiled into runtime theme files outside chezmoi.
 _DOTFILES_GOGH_DATA_DIR="${XDG_DATA_HOME:-{{ .chezmoi.homeDir }}/.local/share}/dotfiles/gogh"

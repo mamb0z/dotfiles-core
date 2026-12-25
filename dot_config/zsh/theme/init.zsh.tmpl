@@ -1,44 +1,36 @@
-# restore the persisted theme or choose a system-appropriate default.
-# Theme initialization
+# Startup and an explicit reset must choose the same system palette.
+_theme_default() {
+  if [[ "$(_detect_system_theme)" == dark ]]; then
+    print -r -- "$_DOTFILES_DARK_THEME"
+  else
+    print -r -- "$_DOTFILES_LIGHT_THEME"
+  fi
+}
 
 _init_theme() {
-  local theme_name
-
-  # Check for persisted theme
-  if [[ -f "$_DOTFILES_THEME_FILE" ]]; then
-    theme_name="$(< "$_DOTFILES_THEME_FILE")"
+  local theme_name saved=""
+  [[ -f "$_DOTFILES_THEME_FILE" ]] && saved="$(< "$_DOTFILES_THEME_FILE")"
+  if [[ -n "$saved" ]]; then
+    # Migrate curated names only after a successful import. Offline failures
+    # leave the preference intact for the next shell.
+    theme_name="gogh-${saved#gogh-}"
     if _ensure_theme_available "$theme_name" && _load_theme_colors "$theme_name"; then
-      _apply_theme_for init
-      return
-    fi
-
-    # Migrate selections written by the former curated-file system.
-    if [[ "$theme_name" != gogh-* ]]; then
-      theme_name="gogh-$theme_name"
-      if _ensure_theme_available "$theme_name" && _load_theme_colors "$theme_name"; then
-        print -r -- "$theme_name" >| "$_DOTFILES_THEME_FILE"
-        _apply_theme_for init
-        return
+      if [[ "$saved" != "$theme_name" ]]; then
+        _theme_write "$_DOTFILES_THEME_FILE" "$theme_name" || return 1
       fi
+      _theme_publish init
+      return $?
     fi
-
-    rm -f "$_DOTFILES_THEME_FILE"
+    warn_log theme "Could not restore $saved. Keeping the saved preference."
   fi
 
-  # Fall back to system detection
-  local system_mode="$(_detect_system_theme)"
-  if [[ "$system_mode" == "dark" ]]; then
-    theme_name="$_DOTFILES_DARK_THEME"
-  else
-    theme_name="$_DOTFILES_LIGHT_THEME"
-  fi
-
+  theme_name="$(_theme_default)"
   if _ensure_theme_available "$theme_name" && _load_theme_colors "$theme_name"; then
-    _apply_theme_for init
-    return
+    _theme_publish init
+    return $?
   fi
-
-  warn_log "theme" "Could not initialize Gogh theme '$theme_name'; run 'theme' when online"
+  warn_log theme "Could not initialize Gogh theme '$theme_name'. Run theme when online."
+  return 1
 }
 
 _init_theme

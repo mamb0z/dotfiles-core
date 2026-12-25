@@ -7,9 +7,8 @@
 # drawn by zsh-prompt.zsh, which owns PROMPT and calls `starship prompt` once
 # per precmd.
 #
-# Colors are ANSI palette names, never hex: the palette is whatever the current
-# dotfiles theme installed into kitty, so a `theme` switch recolors the prompt
-# with no starship config of its own.
+# The theme adapter adds a readable palette to a cached copy of this layout.
+# Without the adapter these names still work as ordinary ANSI colors.
 
 format = "$directory$git_branch$git_commit$git_state$git_status $character"
 add_newline = false

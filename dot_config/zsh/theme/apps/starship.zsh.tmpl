@@ -1,0 +1,14 @@
+# Keep the managed layout intact and override only the names it uses for colors.
+local layout="{{ .chezmoi.homeDir }}/.config/starship.toml"
+[[ -f "$layout" ]] || return 0
+local config="palette = \"dotfiles\"
+$(< "$layout")
+
+[palettes.dotfiles]
+blue = \"$theme_ui_prompt_blue\"
+cyan = \"$theme_ui_prompt_cyan\"
+purple = \"$theme_ui_prompt_magenta\"
+red = \"$theme_ui_prompt_red\"
+yellow = \"$theme_ui_prompt_yellow\"
+bright-black = \"$theme_ui_prompt_muted\""
+_theme_write "$_DOTFILES_THEME_CACHE_DIR/starship.toml" "$config"

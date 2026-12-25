@@ -183,18 +183,7 @@ _gogh_import_index() {
     printf 'bright_blue="%s"\nbright_magenta="%s"\nbright_cyan="%s"\nbright_white="%s"\n\n' \
       "$palette[15]" "$palette[16]" "$palette[17]" "$palette[18]"
 
-    printf '# Prompt colors\n'
-    printf 'prompt_dir="%s"\nprompt_branch="%s"\nprompt_unstaged="%s"\n' \
-      "$palette[7]" "$palette[5]" "$palette[4]"
-    printf 'prompt_staged="%s"\nprompt_arrow="%s"\nprompt_path="%s"\n\n' \
-      "$palette[6]" "$palette[8]" "$palette[11]"
-
-    printf '# UI colors\n'
-    printf 'ui_bg="%s"\nui_fg="%s"\nui_accent="%s"\n' \
-      "$palette[1]" "$palette[2]" "$palette[7]"
-    printf 'ui_border="%s"\nui_active="%s"\nui_inactive="%s"\n\n' \
-      "$palette[11]" "$palette[9]" "$palette[11]"
-
+    # The shared compiler supplies UI and prompt roles even for older imports.
     printf '# Generated app adapters\n'
     printf 'nvim_background="%s"\n' "$mode"
   } >| "$temp_file" || {
@@ -246,7 +235,8 @@ _gogh_import_slug() {
     | .key
   ' "$_DOTFILES_GOGH_CATALOG_FILE")}")
 
-  if [[ ${#matches} -ne 1 ]]; then
+  # Zsh keeps one empty field for an unmatched lookup.
+  if [[ ${#matches} -ne 1 || -z "$matches[1]" ]]; then
     error_log "theme" "Gogh catalog does not contain one unique theme for '$slug'"
     return 1
   fi

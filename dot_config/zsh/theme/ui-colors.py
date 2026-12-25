@@ -70,6 +70,16 @@ def derive(bg, fg, *accents):
     # the code. 3:1 is the floor for text that is not read word by word.
     roles['diff_gutter'] = readable(blend(fg, bg, .45), bg, 3)
     roles.update({f'blame_{step}': blend(fg, bg, step * .05) for step in range(3)})
+    # Prompt text sits directly on the terminal background, unlike panel labels.
+    roles['prompt_muted'] = readable(roles['muted'], bg)
+    for (name, color), raw in zip(colors.items(), accents):
+        roles['prompt_' + name] = readable(color, bg)
+        # Soften code colors without changing the ANSI slots used by terminal programs.
+        syntax = readable(blend(raw, terminal_fg, .75), bg)
+        roles['syntax_' + name] = syntax
+        roles['on_syntax_' + name] = readable(bg, syntax)
+    roles.update(guide=blend(terminal_fg, bg, .22), cursorline=blend(terminal_fg, bg, .055),
+                 surface_high=blend(terminal_fg, bg, .16))
     return roles
 
 

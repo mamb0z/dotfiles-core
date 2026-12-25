@@ -97,6 +97,8 @@ _load_theme_colors() {
       print -r -- "$ui_roles" > "$ui_temp" && mv -f "$ui_temp" "$ui_cache" || rm -f "$ui_temp"
     fi
   fi
+  # A palette rebuilt under the same name must wake other shells too.
+  typeset -g _DOTFILES_THEME_ROLES="$ui_roles"
   for ui_line in "${(@f)ui_roles}"; do
     ui_key="${ui_line%%=*}"
     ui_value="${ui_line#*=}"
@@ -136,4 +138,15 @@ _ensure_theme_available() {
   [[ "$theme_name" == gogh-* ]] || return 1
 
   _gogh_import_slug "${theme_name#gogh-}"
+}
+
+# Readers in other processes must see either the old file or the complete new one.
+_theme_write() {
+  local target="$1" tmp
+  mkdir -p "${target:h}" || return 1
+  tmp=$(mktemp "$target.XXXXXX") || return 1
+  if ! print -r -- "$2" >| "$tmp" || ! mv -f "$tmp" "$target"; then
+    rm -f "$tmp"
+    return 1
+  fi
 }
