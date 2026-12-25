@@ -19,11 +19,29 @@ return {
 	end,
 
 	-- Defaults already blank the column for terminal and nofile buffers, which
-	-- covers terminal buffers, the Snacks explorer, dashboard and Aerial here.
+	-- covers terminal buffers, the Snacks explorer tree, dashboard and Aerial here.
 	opts = {},
 
 	config = function(_, opts)
-		require("comfy-line-numbers").setup(opts)
+		local comfy = require("comfy-line-numbers")
+		-- The plugin repaints every window's number column whenever any window
+		-- opens, and can only blank a window, not skip it. Prompt windows keep
+		-- their own column, so the explorer's search box shows its icon and never
+		-- flashes a line number "1". setup() registers this global, so wrap it first.
+		local update = _G.update_status_column
+		_G.update_status_column = function()
+			local prompts = {}
+			for _, win in ipairs(vim.api.nvim_list_wins()) do
+				if vim.bo[vim.api.nvim_win_get_buf(win)].buftype == "prompt" then
+					prompts[win] = vim.wo[win].statuscolumn
+				end
+			end
+			update()
+			for win, column in pairs(prompts) do
+				vim.api.nvim_set_option_value("statuscolumn", column, { win = win, scope = "local" })
+			end
+		end
+		comfy.setup(opts)
 		-- setup() runs `vim.opt.relativenumber = true`, which also lands on the
 		-- window already on screen. On the startup dashboard (nonumber) that
 		-- shows a bare relative column until some enter event clears it.

@@ -23,6 +23,9 @@ __pycache__/
 .config/yazi/plugins/starship.yazi/
 .config/kitty/current-theme.conf
 .config/kitty/*.bak
+# Neovim leaves this here when its own log folder is not writable. With one in
+# each source, `dotfiles verify` saw two owners and stopped before its scans.
+nvim.log
 
 # Halloy reads ~/Library/Application Support/halloy on macOS and the XDG
 # config dir elsewhere. Both targets render .chezmoitemplates/halloy/config.toml;
@@ -33,24 +36,8 @@ __pycache__/
 Library/
 {{ end }}
 
-# Pacman is the package backend for the minimal Linux profile only.
+# The Arch package lists and their installer only apply on Linux.
 {{ if ne .chezmoi.os "linux" }}
 .config/pacman/
-.chezmoiscripts/21-install-pacman-packages.sh
+.chezmoiscripts/21-install-arch-packages.sh
 {{ end }}
-
-# Gogh drives colors; deploy only eza's generic ANSI mapping.
-.config/eza/eza-themes/.github/
-.config/eza/eza-themes/imgs/
-.config/eza/eza-themes/test_dir/
-.config/eza/eza-themes/README.md
-.config/eza/eza-themes/.gitignore
-.config/eza/eza-themes/themes/black.yml
-.config/eza/eza-themes/themes/catppuccin-frappe.yml
-.config/eza/eza-themes/themes/catppuccin-macchiato.yml
-.config/eza/eza-themes/themes/frosty.yml
-.config/eza/eza-themes/themes/one_dark.yml
-.config/eza/eza-themes/themes/rose-pine-moon.yml
-.config/eza/eza-themes/themes/rose-pine.yml
-.config/eza/eza-themes/themes/solarized-dark.yml
-.config/eza/eza-themes/themes/white.yml

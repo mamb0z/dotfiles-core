@@ -86,8 +86,9 @@ _dotfiles_cached_init() {
   source "$cache"
 }
 
-# Source custom zsh files (lazy-load rarely used modules)
-_lazy_modules=(log-viewer.zsh diagram.zsh)
+# Source custom zsh files (lazy-load rarely used modules). The log viewer is no longer
+# one of them, because nothing writes the JSON log it searched.
+_lazy_modules=(diagram.zsh)
 # Modules whose whole job is the prompt: theme.zsh rewrites five app config
 # files and spawns two python3 processes, plugins.zsh pays 56ms for carapace's
 # completions plus fzf-tab, autosuggestions and syntax highlighting. A one-shot
@@ -108,7 +109,6 @@ done
 unset _lazy_modules _oneshot_lazy_modules
 
 # Lazy-load stubs: source on first invocation.
-_dotfiles_lazy_source "$HOME/.config/zsh/log-viewer.zsh" dotlog dotlog-stats dotlog-search dotlog-clean
 _dotfiles_lazy_source "$HOME/.config/zsh/diagram.zsh" diagram
 
 # Ctrl+A is `zsh -ic theme`, and theme.zsh is one of the modules a one-shot

@@ -5,6 +5,8 @@ return {
 		-- which-key ignores 'winborder' (its default is "none"), so pass it through.
 		win = { border = vim.o.winborder },
 		spec = {
+			-- x too: a visual selection can be sent straight to the agent.
+			{ "<leader>a", group = "AI", mode = { "n", "x" } },
 			{ "<leader>f", group = "Find" },
 			{ "<leader>m", group = "Marks" },
 			-- Keep project task execution separate from the language-specific test group.

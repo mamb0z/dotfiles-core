@@ -4,6 +4,8 @@ local M = {}
 local owners = {
 	{ name = "dap", module = "dotfiles.ui.dap.session" },
 	{ name = "explorer", module = "dotfiles.ui.explorer.session" },
+	-- Only hides agent tabs during a save; they are never rebuilt from a session.
+	{ name = "agents", module = "dotfiles.ui.agent_tabs" },
 	-- Rebuild diff tabs after ordinary tabs and their sidebars have been restored.
 	{ name = "codediff", module = "dotfiles.ui.codediff.session" },
 }

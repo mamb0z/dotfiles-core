@@ -1,0 +1,85 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env zsh
+# Install missing Arch packages: the official list with pacman, then the AUR list
+# with yay or paru. One script, because both lists need the same installed check.
+#
+# Not done through mise: once a configured repository also carries an AUR package,
+# mise never counts it as installed, so every apply would build it again.
+set -e
+
+source "${HOME}/.config/zsh/00-logging.zsh"
+
+typeset -a packages missing privilege helper
+
+# Read a list and set `missing` to its packages that are not installed. pacman -T
+# tests installed names and never consults a sync database, so it answers for AUR
+# packages too.
+read_list() {
+	local list="$HOME/.config/pacman/$1"
+	packages=() missing=()
+	[[ -f "$list" ]] || return 0
+	# Unquoted ${(f)...} drops empty fields. The quoted form kept one when nothing
+	# was missing, so an up-to-date machine handed pacman an empty target.
+	packages=(${(f)"$(awk 'NF && $1 !~ /^#/' "$list")"})
+	missing=(${(f)"$(pacman -T -- "${packages[@]}" || true)"})
+}
+
+# Install `missing` with the given command. A failure fails the whole apply
+# instead of leaving tools silently absent.
+install_missing() {
+	local component="$1"
+	shift
+	info_log "$component" "Installing ${#missing} missing packages with $*: ${(j: :)missing}"
+	if ! "$@" --needed --noconfirm -- "${missing[@]}"; then
+		error_log "$component" "Could not install: ${(j: :)missing}"
+		exit 1
+	fi
+	info_log "$component" "Package install complete"
+}
+
+if [[ -n "$CHEZMOI_SKIP_PACMAN" ]]; then
+	info_log "pacman" "Skipping machine-wide pacman package install for this apply"
+elif (( ! $+commands[pacman] )); then
+	error_log "pacman" "pacman backend selected but pacman is unavailable"
+	exit 1
+else
+	read_list packages
+	(( EUID == 0 )) || privilege=(${${commands[sudo]:-$commands[doas]}:t})
+	if (( ${#packages} == 0 )); then
+		error_log "pacman" "No packages listed in ~/.config/pacman/packages"
+		exit 1
+	elif (( ${#missing} == 0 )); then
+		info_log "pacman" "All ${#packages} managed packages are already installed"
+	elif (( EUID != 0 && ${#privilege} == 0 )); then
+		error_log "pacman" "Installing system packages requires root, sudo, or doas"
+		exit 1
+	else
+		# Arch does not support installing against stale sync databases (partial
+		# upgrades), so a missing package also upgrades the whole system.
+		install_missing pacman "${privilege[@]}" pacman -Syu
+	fi
+fi
+
+if [[ -n "$CHEZMOI_SKIP_AUR" ]]; then
+	info_log "aur" "Skipping AUR package install for this apply"
+	exit 0
+fi
+
+read_list aur-packages
+helper=(${${commands[yay]:-$commands[paru]}:t})
+if (( ${#missing} == 0 )); then
+	info_log "aur" "All ${#packages} AUR packages are already installed"
+elif (( EUID == 0 )); then
+	# Helpers refuse to run as root: they build as a user and call sudo themselves.
+	warn_log "aur" "Running as root, so skipping the AUR install of: ${(j: :)missing}"
+elif (( ${#helper} == 0 )); then
+	# The controller requires a helper for riced-linux; a core-only machine may have none.
+	warn_log "aur" "No AUR helper (paru or yay) found; install one and re-apply to get: ${(j: :)missing}"
+else
+	# Both helpers call sudo unless told otherwise, which fails on a doas-only host.
+	if (( ! $+commands[sudo] && $+commands[doas] )); then
+		helper+=(--sudo doas)
+	fi
+	install_missing aur "${helper[@]}" -S
+fi
+{{- end }}

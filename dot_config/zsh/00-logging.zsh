@@ -1,5 +1,6 @@
 #!/usr/bin/env zsh
 # Keep shell logs visible in the terminal so users do not need a separate log file.
+# Only the four levels are here; the log_command wrapper went because nothing called it.
 
 debug_log() {
   if (( ${DEBUG_DOTFILES:-0} >= 1 )); then
@@ -18,18 +19,4 @@ warn_log() {
 
 error_log() {
   printf 'error:   [%s] %s\n' "$1" "${*:2}" >&2
-}
-
-log_command() {
-  local component="$1" description="$2"
-  shift 2
-  debug_log "$component" "Running: $description"
-  "$@"
-  local exit_code=$?
-  if (( exit_code == 0 )); then
-    debug_log "$component" "Completed: $description"
-  else
-    error_log "$component" "Failed: $description (exit $exit_code)"
-  fi
-  return "$exit_code"
 }

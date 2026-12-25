@@ -4,8 +4,8 @@ return {
 	"nvim-treesitter/nvim-treesitter-context",
 	event = { "BufReadPost", "BufNewFile" },
 	opts = {
-		-- Three pinned lines, like VSCode; deeper nesting drops the outermost first.
-		max_lines = 3,
+		-- Keep the two innermost headers so breadcrumbs leave room for code.
+		max_lines = 2,
 		trim_scope = "outer",
 		-- Follow the top visible line rather than the cursor, as VSCode does.
 		mode = "topline",

@@ -14,32 +14,8 @@
 .config/colors/kanagawa-wave.sh
 .config/colors/nightfox.sh
 
-# Retired Neovim modules and plugin specs.
-.config/nvim/lua/core/cmp.lua
-.config/nvim/lua/core/dashboard.lua
-.config/nvim/lua/core/diagnostics.lua
-.config/nvim/lua/core/logging.lua
-.config/nvim/lua/core/lsp_navigation_progress.lua
-.config/nvim/lua/core/library_paths.lua
-.config/nvim/lua/core/problems.lua
-.config/nvim/lua/core/project_lsp.lua
-.config/nvim/lua/core/references.lua
-.config/nvim/lua/core/workspace_symbols.lua
-.config/nvim/lua/core/neotree_explorer.lua
-.config/nvim/lua/core/neotree_columns.lua
-.config/nvim/lua/core/notes.lua
-.config/nvim/lua/core/quickfix.lua
-.config/nvim/lua/core/sidebar.lua
-.config/nvim/lua/core/snacks_explorer.lua
-.config/nvim/lua/core/trouble_float.lua
-.config/nvim/lua/core/palette.lua
-.config/nvim/lua/core/theme.lua
+# Retired Neovim statusline theme.
 .config/nvim/lua/lualine/themes/dotfiles-gogh.lua
-.config/nvim/lua/plugins/edgy.lua
-.config/nvim/lua/plugins/neotree.lua
-.config/nvim/lua/plugins/notify.lua
-.config/nvim/lua/plugins/themes.lua
-.config/nvim/lua/plugins/trouble.lua
 
 # Native theme packages no longer used by the Gogh adapters.
 .config/eza/eza-themes/themes/catppuccin-latte.yml
@@ -56,12 +32,6 @@
 .config/yazi/flavors/kanagawa-lotus.yazi
 .config/yazi/flavors/gruvbox-dark.yazi
 .config/yazi/flavors/everforest-medium.yazi
-
-# CodeDiff replaces the old plugin spec so both diff plugins cannot load together.
-.config/nvim/lua/plugins/vcs/diffview.lua
-
-# Remove the retired combined Harpoon and buffer picker from managed installations.
-.config/nvim/lua/ui/harpoon.lua
 
 # SketchyBar is no longer used; its theme adapter reloaded the bar from every
 # shell startup, which cost time even on machines where it was never installed.
@@ -93,3 +63,9 @@
 .config/nvim/lua/dotfiles/core/selection_whitespace.lua
 .config/nvim/lua/dotfiles/plugins/editor/hydra.lua
 .config/nvim/lua/dotfiles/ui/dashboard_session.lua
+
+# The JSON log it searched is no longer written.
+.config/zsh/log-viewer.zsh
+
+# Unused, and its GitHub mirror is archived. A leftover spec would keep loading it.
+.config/nvim/lua/dotfiles/plugins/tools/devcontainer.lua

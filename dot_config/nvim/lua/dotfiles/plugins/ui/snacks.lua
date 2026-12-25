@@ -225,9 +225,7 @@ return {
 			win = {
 				input = { keys = { ["<c-.>"] = { "toggle_ignored", mode = { "i", "n" } } } },
 				list = { keys = { ["<c-.>"] = "toggle_ignored" } },
-				-- A preview drawn over the main window (Lines picker) copies that
-				-- window's lualine winbar, and lualine never refreshes floats,
-				-- so it showed a stale second breadcrumb under the real one.
+				-- Keep the Lines preview from copying the underlying file’s breadcrumbs.
 				preview = { wo = { winbar = "" } },
 			},
 			sources = {

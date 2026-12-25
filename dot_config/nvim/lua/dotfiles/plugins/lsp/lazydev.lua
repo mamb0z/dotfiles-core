@@ -38,4 +38,17 @@ return {
 			-- hydra.nvim's `_G.Hydra` types went with the plugin; ui/modal.lua uses which-key.
 		},
 	},
+	config = function(_, opts)
+		-- This config runs from ~/.config/nvim but is edited in the chezmoi checkout. lazydev
+		-- looks modules up on the runtime path, so `gd` on one of ours opened the deployed copy:
+		-- the wrong file to edit, and outside any project, so the explorer lost its root.
+		local checkout = vim.fs.normalize("~/.local/share/chezmoi-core/dot_config/nvim")
+		local mods = {}
+		-- `mods` only matches whole names, so list every module.
+		for name in vim.fs.dir(checkout .. "/lua", { depth = math.huge }) do
+			mods[#mods + 1] = name:gsub("%.lua$", ""):gsub("/init$", ""):gsub("/", ".")
+		end
+		table.insert(opts.library, { path = checkout, mods = mods })
+		require("lazydev").setup(opts)
+	end,
 }

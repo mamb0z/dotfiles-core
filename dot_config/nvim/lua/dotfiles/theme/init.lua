@@ -90,26 +90,15 @@ local function read_theme_name()
 	return read_first_line(state_file())
 end
 
-local function find_theme_path(theme_name)
-	local path = vim.fs.joinpath(gogh_themes_dir(), theme_name .. ".sh")
-	local file = io.open(path, "r")
-	if file then
-		return file, path, "gogh"
-	end
-
-	return nil, nil, nil
-end
-
+-- Gogh is the only palette source, so there is a single folder to look in.
 local function parse_theme(theme_name)
-	local file, path, source = find_theme_path(theme_name)
+	local file = io.open(vim.fs.joinpath(gogh_themes_dir(), theme_name .. ".sh"), "r")
 	if not file then
 		return nil
 	end
 
 	local theme = {
 		name = theme_name,
-		path = path,
-		source = source,
 		palette = {},
 	}
 
@@ -177,8 +166,6 @@ function M.resolve()
 	if parsed then
 		return palette.resolve({
 			name = parsed.name,
-			path = parsed.path,
-			source = parsed.source,
 			mode = parsed.mode or vim.env._DOTFILES_THEME_MODE,
 			colorscheme = parsed.colorscheme or "dotfiles-gogh",
 			lualine = parsed.lualine or "dotfiles-gogh",
@@ -204,15 +191,13 @@ function M.current()
 	return current
 end
 
+-- Lua code reads current(); these variables are for programs started from Neovim.
 local function publish(theme)
 	vim.env._DOTFILES_THEME_NAME = theme.name
 	vim.env._DOTFILES_THEME_MODE = theme.mode
 	vim.env._DOTFILES_NVIM_COLORSCHEME = theme.colorscheme
 	vim.env._DOTFILES_NVIM_LUALINE = theme.lualine
 	vim.env._DOTFILES_NVIM_BACKGROUND = theme.background
-	vim.g.dotfiles_theme_name = theme.name
-	vim.g.dotfiles_theme_path = theme.path
-	vim.g.dotfiles_theme_palette = theme.raw_palette
 	current = theme
 
 	return theme
@@ -222,18 +207,6 @@ end
 -- the same snapshot that the colorscheme application will use.
 function M.prepare()
 	return publish(M.resolve())
-end
-
--- Kept as a compatibility alias for config outside this repository.
-function M.sync_env_from_state()
-	return M.prepare()
-end
-
-function M.get_palette()
-	-- The return shape is intentionally unchanged for external consumers;
-	-- repository code consumes current() directly.
-	local theme = M.current()
-	return vim.deepcopy(theme.raw_palette), theme
 end
 
 function M.apply(theme)

@@ -52,6 +52,13 @@ for lhs, desc in pairs({ ["<C-e>"] = "Scroll down a tenth", ["<C-y>"] = "Scroll 
 	end, { expr = true, desc = desc })
 end
 
+-- Mouse back/forward buttons walk the jumplist, like a browser. Quick repeat presses
+-- arrive as separate multi-click keys, so those are mapped too or they would be dropped.
+for _, clicks in ipairs({ "", "2-", "3-", "4-" }) do
+	map("n", "<" .. clicks .. "X1Mouse>", "<C-o>", { desc = "Jump back" })
+	map("n", "<" .. clicks .. "X2Mouse>", "<C-i>", { desc = "Jump forward" })
+end
+
 -- Keep native centering on zz; silently ignore fold toggles outside folds.
 map("n", "za", function()
 	if vim.fn.foldlevel(vim.fn.line(".")) == 0 then

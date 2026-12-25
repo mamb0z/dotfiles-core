@@ -337,4 +337,31 @@ M.conform = {
 	},
 }
 
+local function sidekick_action(action, opts)
+	return function()
+		require("sidekick.cli")[action](opts)
+	end
+end
+
+local function project_agent(name)
+	return function()
+		require("dotfiles.ui.agent_tabs").toggle(name)
+	end
+end
+
+-- Claude and Codex get their own keys, which open this project's agent without asking.
+M.sidekick = {
+	{ "<leader>aa", sidekick_action("toggle"), desc = "AI: Toggle agent" },
+	{ "<leader>ac", project_agent("claude"), desc = "AI: Claude" },
+	{ "<leader>ax", project_agent("codex"), desc = "AI: Codex" },
+	-- Also reaches agents still running for other projects. Hide the ones that are not
+	-- installed; the full list is mostly unusable here.
+	{ "<leader>as", sidekick_action("select", { filter = { installed = true } }), desc = "AI: Select agent" },
+	{ "<leader>ad", sidekick_action("close"), desc = "AI: Detach agent" },
+	{ "<leader>at", sidekick_action("send", { msg = "{this}" }), mode = { "n", "x" }, desc = "AI: Send this" },
+	{ "<leader>af", sidekick_action("send", { msg = "{file}" }), desc = "AI: Send file" },
+	{ "<leader>av", sidekick_action("send", { msg = "{selection}" }), mode = "x", desc = "AI: Send selection" },
+	{ "<leader>ap", sidekick_action("prompt"), mode = { "n", "x" }, desc = "AI: Pick a prompt" },
+}
+
 return M

@@ -24,10 +24,10 @@
 # Theme colors are refreshed whenever the theme integration is sourced. Prompt
 # state and hook/widget ownership are initialized only once below, so a runtime
 # theme switch cannot reset command numbering or disturb Kitty's hook ordering.
-# Starship and the fallback use the same contrast-adjusted prompt colors.
+# Starship and the fallback use the same contrast-adjusted prompt colors. There is none
+# for unstaged changes, because starship draws the git counts itself.
 typeset -g _prompt_muted_color="$theme_ui_prompt_muted"
 typeset -g _prompt_dir_color="$theme_ui_prompt_blue"
-typeset -g _prompt_unstaged_color="$theme_ui_prompt_red"
 typeset -g _prompt_arrow_color="$theme_ui_prompt_magenta"
 if [[ -f "$_DOTFILES_THEME_CACHE_DIR/starship.toml" ]]; then
   export STARSHIP_CONFIG="$_DOTFILES_THEME_CACHE_DIR/starship.toml"

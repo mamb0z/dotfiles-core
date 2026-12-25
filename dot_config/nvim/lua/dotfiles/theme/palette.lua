@@ -171,14 +171,12 @@ function M.resolve(theme)
 
 	local resolved = {
 		name = theme.name,
-		path = theme.path,
-		source = theme.source,
 		colorscheme = theme.colorscheme or "dotfiles-gogh",
 		lualine = theme.lualine or "dotfiles-gogh",
 		mode = mode,
 		background = mode,
+		-- Contrast-adjusted colors; nothing needs the palette as written in the file.
 		palette = colors,
-		raw_palette = theme.palette,
 		syntax = syntax,
 		accents = accents,
 		-- Terminal gray slots can equal normal text; derive editor hierarchy instead.

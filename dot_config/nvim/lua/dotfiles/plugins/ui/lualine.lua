@@ -9,33 +9,6 @@ return {
 			-- project-manager.nvim's path helpers replace the duplicate core/path.lua.
 			local path_util = require("project-manager.util.path")
 			local theme_state = require("dotfiles.theme")
-			local statusline_disabled = {
-				"dap-repl",
-				"dapui_console",
-				"dapui_scopes",
-				"dapui_breakpoints",
-				"dapui_stacks",
-				"dapui_watches",
-				"aerial",
-				"snacks_picker_list",
-				"neotest-summary",
-				"neotest-output-panel",
-			}
-			local winbar_disabled = vim.list_extend(vim.deepcopy(statusline_disabled), {
-				"qf",
-				"lazy",
-				"mason",
-				"snacks_dashboard",
-				-- Snacks builds a sidebar layout out of an invisible box window plus
-				-- floats sized to fit inside it, and budgets rows for the global
-				-- statusline when it does. A winbar on the box eats a row nobody
-				-- accounted for, pushing the list one line down and over lualine --
-				-- visible as a stray "[No Name]" label above the Explorer title.
-				"snacks_layout_box",
-				"snacks_picker_input",
-				"snacks_picker_preview",
-			})
-
 			local lib_patterns = {
 				"/node_modules/",
 				"/vendor/",
@@ -100,38 +73,12 @@ return {
 				return label
 			end
 
-			-- Each window owns its filename; the full path lives in the
-			-- statusline instead, so the winbar stays a short buffer label.
-			local function window_label()
-				-- Noice's output/long-message split is an unnamed scratch buffer,
-				-- which would otherwise read as "[No Name]".
-				if vim.bo.filetype == "noice" then
-					return "Messages"
-				end
-				local path = vim.api.nvim_buf_get_name(0)
-				local name = vim.fs.basename(path)
-				local label = name ~= "" and name or "[No Name]"
-				return label .. (vim.bo.modified and " ●" or "") .. (vim.bo.readonly and " " or "")
-			end
-
 			-- The builtin `location` component stops at the cursor; append the
 			-- buffer's line count so the position reads as "line X of Y" rather
 			-- than a number with nothing to measure against.
 			local function location()
 				return string.format("%d:%d/%d", vim.fn.line("."), vim.fn.col("."), vim.api.nvim_buf_line_count(0))
 			end
-
-			local function breadcrumb_available()
-				local bufnr = vim.api.nvim_get_current_buf()
-				return vim.bo[bufnr].buftype == "" and vim.bo[bufnr].filetype ~= ""
-			end
-
-			local breadcrumb_component = {
-				"aerial",
-				cond = breadcrumb_available,
-				exact = false,
-				sep = " > ",
-			}
 
 			local function apply()
 				local resolved = theme_state.current()
@@ -140,7 +87,7 @@ return {
 					lualine_theme = require("dotfiles.theme.lualine").build(resolved)
 				end
 
-				-- A single bottom bar owns tab navigation even when a sidebar has focus.
+				-- Dropbar owns the winbar. Keep tabs and workspace status on the bottom row.
 				vim.o.showtabline = 0
 				vim.o.tabline = ""
 				require("lualine").setup({
@@ -171,28 +118,23 @@ return {
 						},
 						lualine_c = { "branch", "diff" },
 						lualine_x = { "diagnostics" },
-						lualine_y = { smart_path, { "filetype", colored = false } },
+						lualine_y = {
+							-- Keep the read-only lock beside the path after moving breadcrumbs to Dropbar.
+							{
+								smart_path,
+								fmt = function(path)
+									return vim.bo.readonly and path .. " " or path
+								end,
+							},
+							{ "filetype", colored = false },
+						},
 						lualine_z = { location },
-					},
-					-- Winbars identify their own buffer rather than repeating workspace status.
-					winbar = {
-						lualine_c = {
-							{ window_label, color = { fg = resolved.palette.fg, bg = resolved.palette.bg } },
-							vim.deepcopy(breadcrumb_component),
-						},
-					},
-					inactive_winbar = {
-						lualine_c = {
-							{ window_label, color = { fg = resolved.muted, bg = resolved.palette.bg } },
-							vim.deepcopy(breadcrumb_component),
-						},
 					},
 					options = {
 						theme = lualine_theme,
 						globalstatus = true,
 						section_separators = "",
 						component_separators = "",
-						disabled_filetypes = { winbar = winbar_disabled },
 					},
 				})
 				-- Disabling lualine's tabline restores its saved option, so hide it after setup.

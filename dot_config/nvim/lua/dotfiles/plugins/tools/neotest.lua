@@ -8,6 +8,9 @@ return {
 			"antoinemadec/FixCursorHold.nvim",
 			"nvim-treesitter/nvim-treesitter",
 			"rcasia/neotest-java",
+			-- Follow releases: main can require a newer Go parser than the installed one.
+			{ "fredrikaverpil/neotest-golang", version = "*" },
+			"nvim-neotest/neotest-python",
 		},
 		-- A function, so importing this spec never loads the key data.
 		keys = function()
@@ -20,6 +23,13 @@ return {
 			require("neotest").setup({
 				adapters = {
 					require("neotest-java")({}),
+					-- gotestsum writes results to a file; plain `go test` JSON on stdout can
+					-- arrive corrupted and lose results.
+					require("neotest-golang")({ runner = "gotestsum" }),
+					require("neotest-python")({
+						-- Step into library code too, matching what Go and Java debugging allow.
+						dap = { justMyCode = false },
+					}),
 				},
 				icons = {
 					passed = "✓",
