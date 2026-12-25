@@ -1,34 +1,57 @@
--- Opening a file on a single click moves focus into it, so the rest of a
--- habitual double-click would land in the editor: Neovim then jumps back to
--- the explorer and selects a word (visual mode + which-key's +Visual popup).
--- For one 'mousetime' window after the open, drop those multi-click events.
--- Other keys always pass, and cannot end the guard early: Snacks' own jump
--- feeds `m'` right after the open, before the second click arrives.
-local swallow_followup_clicks
-do
-	local ns = vim.api.nvim_create_namespace("explorer_click_guard")
-	local multi = {}
-	for _, count in ipairs({ "2", "3", "4" }) do
+-- Select the clicked item without entering the list. Snacks opens files
+-- from its selection, even when another window has keyboard focus.
+local explorer_click = vim.schedule_wrap(function(picker, row)
+	if picker.closed or row == 0 then
+		return
+	end
+	local list = picker.list
+	local idx = list:row2idx(row)
+	local item = list:get(idx)
+	if not item then
+		return
+	end
+	if picker.input.filter.meta.searching then
+		-- Reveal the search hit without Snacks focusing the tree.
+		picker.input:set("", "")
+		picker.input.filter.meta.searching = false
+		require("snacks.explorer.actions").update(picker, { target = item.file, refresh = true })
+	else
+		list:view(idx)
+		picker:action("confirm")
+	end
+end)
+
+local function setup_explorer_mouse()
+	-- Own the whole gesture so neither drags nor repeat clicks steal focus.
+	local events = {}
+	for _, prefix in ipairs({ "", "2-", "3-", "4-" }) do
 		for _, event in ipairs({ "LeftMouse", "LeftDrag", "LeftRelease" }) do
-			multi[vim.keycode("<" .. count .. "-" .. event .. ">")] = true
+			events[vim.keycode("<" .. prefix .. event .. ">")] = event
 		end
 	end
-	local generation = 0
-	swallow_followup_clicks = function()
-		generation = generation + 1
-		local mine = generation
-		vim.on_key(function(key)
-			if multi[key] then
-				return ""
+	local held, row
+	vim.on_key(function(key)
+		local event = events[key]
+		if event == "LeftMouse" then
+			local mouse = vim.fn.getmousepos()
+			local picker = Snacks.picker.get({ source = "explorer" })[1]
+			held = picker and mouse.winid == picker.list.win.win and picker
+			row = key == vim.keycode("<LeftMouse>") and mouse.line
+		end
+		if not held or not event then
+			return
+		end
+		if event == "LeftDrag" then
+			row = nil
+		elseif event == "LeftRelease" then
+			local mouse = vim.fn.getmousepos()
+			if mouse.winid == held.list.win.win and mouse.line == row then
+				explorer_click(held, row)
 			end
-		end, ns)
-		vim.defer_fn(function()
-			-- A newer open owns the guard now; leave its timer to clear it.
-			if generation == mine then
-				vim.on_key(nil, ns)
-			end
-		end, vim.o.mousetime + 100)
-	end
+			held = nil
+		end
+		return ""
+	end, vim.api.nvim_create_namespace("explorer_mouse"))
 end
 
 return {
@@ -36,6 +59,7 @@ return {
 	priority = 1000,
 	lazy = false,
 	init = function()
+		setup_explorer_mouse()
 		vim.api.nvim_create_autocmd("BufWinEnter", {
 			callback = function(event)
 				if vim.bo[event.buf].filetype ~= "snacks_picker_input" then
@@ -205,27 +229,6 @@ return {
 						close_explorer = function()
 							require("dotfiles.ui.explorer").close()
 						end,
-						-- A single mouse click opens a file or toggles a folder. Bound to
-						-- the release so Neovim's native click has already moved the cursor
-						-- onto the clicked row; releases that end outside the list (e.g.
-						-- after a drag) are ignored.
-						explorer_click = function(picker)
-							if vim.fn.getmousepos().winid ~= picker.list.win.win then
-								return
-							end
-							local item = picker:current()
-							if not item then
-								return
-							end
-							if not item.dir then
-								swallow_followup_clicks()
-							end
-							picker:action("confirm")
-						end,
-						-- Swallows multi-click presses in the list. Left unmapped, Neovim's
-						-- native handling selects a word or line, which puts the list in
-						-- visual mode and pops which-key's +Visual menu.
-						explorer_ignore_click = function() end,
 					},
 					win = {
 						list = {
@@ -237,17 +240,8 @@ return {
 								["<leader>x"] = "close_explorer",
 								["<C-w>c"] = "close_explorer",
 								["<C-w>q"] = "close_explorer",
-								-- Mouse only: keyboard confirm (<CR>/l) is unchanged.
-								["<LeftRelease>"] = "explorer_click",
-								-- The first click already acted, so later clicks of a double/triple
-								-- click do nothing; unmapped they select a word or line natively.
-								-- A double-click's release arrives as <2-LeftRelease>, not <LeftRelease>.
-								["<2-LeftMouse>"] = "explorer_ignore_click",
-								["<2-LeftRelease>"] = "explorer_ignore_click",
-								["<3-LeftMouse>"] = "explorer_ignore_click",
-								["<3-LeftRelease>"] = "explorer_ignore_click",
-								["<4-LeftMouse>"] = "explorer_ignore_click",
-								["<4-LeftRelease>"] = "explorer_ignore_click",
+								-- Let the click handler discard repeats even when the list has focus.
+								["<2-LeftMouse>"] = false,
 							},
 							-- Ignored files are the only thing left worth toggling
 							-- now that hidden is on by default, so `.` is a second,
