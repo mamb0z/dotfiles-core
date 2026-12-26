@@ -117,6 +117,50 @@ function M.attach(terminal)
 	})
 end
 
+--- The agent in this window and its project, for the status line in place of a file path.
+function M.describe(win)
+	local sidekick = package.loaded["sidekick.cli.terminal"]
+	for _, terminal in pairs(sidekick and sidekick.terminals or {}) do
+		if terminal.win == win then
+			return terminal.tool.name .. " in " .. vim.fs.basename(terminal.cwd)
+		end
+	end
+end
+
+local TITLE_WIDTH, ROLL_MS, ROLL_PAUSE = 32, 200, 10
+local redraw_pending = false
+
+--- Roll a title too long for its tab. The width stays fixed so the other tabs do not move.
+local function roll(terminal, title)
+	if vim.fn.strchars(title) <= TITLE_WIDTH then
+		return title
+	end
+	-- Claude animates the symbol in front while it works. Keep that in place, and do not
+	-- let its changes send the text back to the start.
+	local symbol, text = title:match("^([\128-\255]+ )(.+)$")
+	symbol, text = symbol or "", text or title
+	local now = vim.uv.now()
+	if terminal.rolling_text ~= text then
+		terminal.rolling_text, terminal.rolling_since = text, now
+	end
+
+	-- The status line redraws only once a second, too slow to roll smoothly. Each draw asks
+	-- for the next one, so this stops by itself when no long title is showing.
+	if not redraw_pending then
+		redraw_pending = true
+		vim.defer_fn(function()
+			redraw_pending = false
+			require("lualine").refresh({ place = { "statusline" } })
+		end, ROLL_MS)
+	end
+
+	local loop = text .. "  ·  "
+	-- Rest at the start of each pass so the beginning can be read.
+	local step = math.floor((now - terminal.rolling_since) / ROLL_MS) % (vim.fn.strchars(loop) + ROLL_PAUSE)
+	local offset = math.max(0, step - ROLL_PAUSE)
+	return symbol .. vim.fn.strcharpart(loop .. loop, offset, TITLE_WIDTH - vim.fn.strchars(symbol))
+end
+
 --- The chat title the agent in this tab has set, or its name until it sets one.
 --- Nil for tabs without an agent.
 function M.title(tab)
@@ -128,8 +172,7 @@ function M.title(tab)
 			if title == "" or vim.startswith(title, "term://") or title == vim.uv.os_gethostname() then
 				return terminal.tool.name
 			end
-			-- Leave room for the other tabs.
-			return vim.fn.strchars(title) > 32 and vim.fn.strcharpart(title, 0, 31) .. "…" or title
+			return roll(terminal, title)
 		end
 	end
 end

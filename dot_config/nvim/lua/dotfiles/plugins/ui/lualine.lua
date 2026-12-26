@@ -30,8 +30,26 @@ return {
 				return false
 			end
 
+			local function is_agent()
+				return vim.bo.filetype == "sidekick_terminal"
+			end
+
+			local function not_agent()
+				return not is_agent()
+			end
+
 			local function smart_path()
+				-- A chat has no file, so say which agent it is and the project it works in.
+				if is_agent() then
+					return require("dotfiles.ui.agent_tabs").describe(vim.api.nvim_get_current_win()) or ""
+				end
+
 				local path = vim.fn.expand("%:p")
+				-- Terminal names are "term://folder//pid:command"; only the command is worth reading.
+				if vim.bo.buftype == "terminal" then
+					local command = path:match("^term://.-//%d+:(%S+)")
+					return command and vim.fs.basename(command) or "terminal"
+				end
 				if path == "" then
 					return ""
 				end
@@ -125,9 +143,10 @@ return {
 									return vim.bo.readonly and path .. " " or path
 								end,
 							},
-							{ "filetype", colored = false },
+							{ "filetype", colored = false, cond = not_agent },
 						},
-						lualine_z = { location },
+						-- Cursor position means nothing in a chat that scrolls itself.
+						lualine_z = { { location, cond = not_agent } },
 					},
 					options = {
 						theme = lualine_theme,
