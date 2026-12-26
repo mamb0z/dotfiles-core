@@ -28,6 +28,9 @@ return {
 		restore_extra_data = function(_, extra_data)
 			require("dotfiles.ui.session_state").stage(extra_data)
 		end,
+		-- Codex shows a plain text copy of its chat while you scroll. On exit that would be
+		-- closed as a non-file window before its tab could be recorded.
+		close_unsupported_windows = { preserve_filetypes = { "sidekick_terminal" } },
 		-- Sessions are restored deliberately through <leader>pp or the confirmed
 		-- single-file project prompt, never unconditionally on startup.
 		-- This was originally set to work around project.nvim silently chdir'ing

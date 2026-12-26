@@ -436,6 +436,16 @@ map("n", "<leader>x", "<C-w>c", { desc = "Close split" })
 map("n", "<leader>X", "<Cmd>tabclose<CR>", { desc = "Close tab page" })
 map("n", "<leader><Tab>", "<Cmd>tabnext<CR>", { desc = "Next tab page" })
 map("n", "<leader><S-Tab>", "<Cmd>tabprevious<CR>", { desc = "Previous tab page" })
+-- Shift+1-9 goes to that tab number, as typed on a US keyboard. The plain numbers are
+-- Harpoon marks, and Alt+number switches desktop workspaces.
+for number, key in ipairs({ "!", "@", "#", "$", "%", "^", "&", "*", "(" }) do
+	map("n", "<leader>" .. key, function()
+		-- Do nothing when there is no such tab, rather than showing an error.
+		if number <= vim.fn.tabpagenr("$") then
+			vim.cmd.tabnext(number)
+		end
+	end, { desc = "Go to tab " .. number })
+end
 
 -- Preserve native macro recording in the editor and pager-style quit in preview.
 if vim.g.nvim_preview then

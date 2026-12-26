@@ -256,7 +256,25 @@ return {
 					-- Dock the sidebar on the right so code keeps the left edge.
 					-- Merges into the source's own `preset = "sidebar"`, which
 					-- defaults to the left.
-					layout = { layout = { position = "right" } },
+					-- 50 columns fits long Java class names in deep packages (default 40).
+					-- The search box stays hidden: finding files is the file picker's job.
+					layout = { hidden = { "input" }, layout = { position = "right", width = 50 } },
+					-- Halve the tree indent to one column per level. Snacks hardcodes
+					-- the blank indent under a last child, so `icons.tree` alone
+					-- would misalign the guides.
+					format = function(item, picker)
+						local ret = Snacks.picker.format.file(item, picker)
+						for _, chunk in ipairs(ret) do
+							if chunk[2] == "SnacksPickerTree" then
+								chunk[1] = chunk[1]
+									:gsub("│ ", "│")
+									:gsub("  ", " ")
+									:gsub("├╴", "├")
+									:gsub("└╴", "└")
+							end
+						end
+						return ret
+					end,
 					actions = {
 						close_explorer = function()
 							require("dotfiles.ui.explorer").close()
@@ -266,6 +284,10 @@ return {
 						list = {
 							keys = {
 								["."] = "toggle_ignored",
+								-- These would bring the hidden search box back. Without them
+								-- `/` is Neovim's own search over the visible rows.
+								["/"] = false,
+								i = false,
 								q = "close_explorer",
 								["<C-q>"] = "close_explorer",
 								Q = "close_explorer",
@@ -279,9 +301,7 @@ return {
 							-- now that hidden is on by default, so `.` is a second,
 							-- more reachable spelling of Snacks' own I. Both stay
 							-- bound, as does H for turning hidden back off. List
-							-- window only: the explorer's other window is the live
-							-- filter prompt, where a `.` has to stay a literal
-							-- character. This overrides the Snacks default of
+							-- window only. This overrides the Snacks default of
 							-- `.` = explorer_focus (set_cwd to the directory under
 							-- the cursor), leaving that unbound and its inverse
 							-- `<BS>` still in place.

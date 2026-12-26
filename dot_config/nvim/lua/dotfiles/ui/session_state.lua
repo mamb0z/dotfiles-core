@@ -6,6 +6,8 @@ local owners = {
 	{ name = "explorer", module = "dotfiles.ui.explorer.session" },
 	-- Rebuild diff tabs after ordinary tabs and their sidebars have been restored.
 	{ name = "codediff", module = "dotfiles.ui.codediff.session" },
+	-- Agent tabs go last: they are left out of the tab positions the others save.
+	{ name = "agents", module = "dotfiles.ui.agent_tabs" },
 }
 
 local pending

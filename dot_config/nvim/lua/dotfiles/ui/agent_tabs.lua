@@ -1,5 +1,5 @@
--- Give each Sidekick agent a tab page of its own, and keep those tabs out of
--- saved sessions.
+-- Give each Sidekick agent a tab page of its own, and reopen those tabs with the
+-- project's session.
 local M = {}
 
 local suspended = {}
@@ -28,6 +28,14 @@ end
 --- agent's terminal.
 function M.attach(terminal)
 	local toggle = terminal.toggle
+
+	-- tmux keeps the chat title an agent sets to itself. Pass it on for this session only;
+	-- it stays off in tmux.conf so ordinary sessions do not rename the kitty window.
+	local cmd = terminal.tool.cmd
+	if cmd[1] == "tmux" then
+		vim.list_extend(cmd, { ";", "set-option", "set-titles", "on" })
+		vim.list_extend(cmd, { ";", "set-option", "set-titles-string", "#T" })
+	end
 
 	function terminal:open_win()
 		if self:is_open() or not self.buf then
@@ -109,24 +117,49 @@ function M.attach(terminal)
 	})
 end
 
+--- The chat title the agent in this tab has set, or its name until it sets one.
+--- Nil for tabs without an agent.
+function M.title(tab)
+	local sidekick = package.loaded["sidekick.cli.terminal"]
+	for _, terminal in pairs(sidekick and sidekick.terminals or {}) do
+		if terminal:is_open() and vim.api.nvim_win_get_tabpage(terminal.win) == tab then
+			local title = terminal:buf_valid() and vim.b[terminal.buf].term_title or ""
+			-- Neovim starts with the command as the title, and tmux with the computer's name.
+			if title == "" or vim.startswith(title, "term://") or title == vim.uv.os_gethostname() then
+				return terminal.tool.name
+			end
+			-- Leave room for the other tabs.
+			return vim.fn.strchars(title) > 32 and vim.fn.strcharpart(title, 0, 31) .. "…" or title
+		end
+	end
+end
+
+--- The running terminal for one project's agent, clearing away any that has died.
+local function find_terminal(name, cwd)
+	for _, terminal in pairs(require("sidekick.cli.terminal").terminals) do
+		if terminal.tool.name == name and terminal.cwd == cwd then
+			-- Switching projects wipes the buffer slightly before its process ends.
+			if terminal:is_running() and terminal:buf_valid() then
+				return terminal
+			end
+			-- It failed to start and left its message up, or lost its buffer; start over.
+			terminal:close()
+		end
+	end
+end
+
 --- Open, go to or hide this project's agent. Sidekick's own toggle looks only at the name,
 --- so it stopped to ask whenever the same agent was still running for another project.
 function M.toggle(name)
 	local session = require("sidekick.cli.session")
-	-- Every candidate must match the project selected for this keypress.
-	local cwd = session.cwd()
-	for _, terminal in pairs(require("sidekick.cli.terminal").terminals) do
-		if terminal.tool.name == name and terminal.cwd == cwd then
-			if terminal:is_running() then
-				terminal:toggle()
-				if terminal:is_open() then
-					terminal:focus()
-				end
-				return
-			end
-			-- It failed to start and left its message up; clear that away and try again.
-			terminal:close()
+	-- The agent must match the project selected for this keypress.
+	local terminal = find_terminal(name, session.cwd())
+	if terminal then
+		terminal:toggle()
+		if terminal:is_open() then
+			terminal:focus()
 		end
+		return
 	end
 
 	local tool = require("sidekick.config").get_tool(name)
@@ -140,8 +173,67 @@ function M.toggle(name)
 	require("sidekick.cli.state").attach({ tool = tool }, { show = true })
 end
 
+--- Record which agent tabs were open. Saving hides them first, so read that list.
+function M.capture()
+	local tabs = {}
+	for _, terminal in ipairs(suspended) do
+		table.insert(tabs, { name = terminal.tool.name, cwd = terminal.cwd, focused = terminal == focused })
+	end
+	return { tabs = tabs }
+end
+
+local function restore_tab(tab)
+	if type(tab) ~= "table" or type(tab.name) ~= "string" or type(tab.cwd) ~= "string" then
+		return
+	end
+	local terminal = find_terminal(tab.name, tab.cwd)
+	if terminal then
+		terminal:open_win()
+	else
+		local sessions = require("sidekick.cli.session")
+		sessions.setup()
+		local tool = require("sidekick.config").tools()[tab.name]
+		if not tool then
+			return
+		end
+		local session = sessions.new({ tool = tab.name, cwd = tab.cwd })
+		-- Only reopen a chat that is still running; after a reboot this would otherwise
+		-- start a new, empty agent that nobody asked for.
+		if vim.system({ "tmux", "has-session", "-t", "=" .. session.sid }):wait().code ~= 0 then
+			return
+		end
+		require("sidekick.cli.state").attach({ tool = tool, session = session }, { show = true, focus = false })
+		terminal = find_terminal(tab.name, tab.cwd)
+	end
+	return terminal
+end
+
+function M.restore(saved, on_restored)
+	local tabs = type(saved.tabs) == "table" and saved.tabs or {}
+	-- Let agents closed by a project switch finish closing before reopening any.
+	vim.schedule(function()
+		local active
+		-- Each tab opens right after the current one, so go backwards to keep their order.
+		for index = #tabs, 1, -1 do
+			-- One agent failing to open must not stop the rest of the session.
+			local ok, result = pcall(restore_tab, tabs[index])
+			if not ok then
+				vim.notify("Could not restore agent tab: " .. tostring(result), vim.log.levels.WARN)
+			elseif result and tabs[index].focused then
+				active = result
+			end
+		end
+		if active then
+			active:focus()
+		end
+		if on_restored then
+			on_restored()
+		end
+	end)
+end
+
 --- A saved session cannot hold a live agent, so an open one would come back as an
---- empty tab. The agent itself keeps running while its tab is closed.
+--- empty tab. Close the tabs here and let capture() record them; the agents keep running.
 function M.suspend_for_save()
 	suspended, focused = {}, nil
 	-- Nothing to hide unless Sidekick was used; saving should not load it.
@@ -154,6 +246,13 @@ function M.suspend_for_save()
 			end
 		end
 	end
+	-- Remember them left to right, so a save does not shuffle the tabs.
+	table.sort(suspended, function(a, b)
+		local function position(terminal)
+			return vim.api.nvim_tabpage_get_number(vim.api.nvim_win_get_tabpage(terminal.win))
+		end
+		return position(a) < position(b)
+	end)
 	local tabs = vim.api.nvim_list_tabpages()
 	for _, terminal in ipairs(suspended) do
 		terminal:hide()
@@ -169,8 +268,9 @@ function M.resume_after_save()
 	if vim.v.exiting ~= vim.NIL then
 		return
 	end
-	for _, terminal in ipairs(terminals) do
-		terminal:open_win()
+	-- Backwards, because each tab opens right after the current one.
+	for index = #terminals, 1, -1 do
+		terminals[index]:open_win()
 	end
 	-- Restore focus after every terminal has its window back.
 	if active then

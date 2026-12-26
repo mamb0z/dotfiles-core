@@ -24,6 +24,9 @@ return {
 				-- tmux keeps a conversation running after Neovim closes, so reopening
 				-- the same directory picks it up again.
 				mux = { enabled = true, backend = "tmux" },
+				-- Claude's fullscreen view scrolls its own chat. Without this, Sidekick
+				-- catches the wheel first and drops the terminal into normal mode.
+				tools = { claude = { native_scroll = true } },
 			},
 		},
 	},
