@@ -1,6 +1,5 @@
 -- Recreate diff views through commands instead of restoring stale virtual buffers and window IDs.
 local M = {}
-local pending
 local suspended
 
 local function lifecycle()
@@ -73,11 +72,6 @@ function M.capture()
 		end
 	end
 	return state
-end
-
-function M.stage(state)
-	-- Older sessions have no diff views, so never carry a previous project's list forward.
-	pending = type(state) == "table" and state or {}
 end
 
 local function reopen(state, done)
@@ -180,9 +174,8 @@ function M.resume_after_save()
 	end
 end
 
-function M.restore(done)
-	local state = pending or {}
-	pending = nil
+function M.restore(state, done)
+	-- Older sessions supply an empty slice with no views to reopen.
 	reopen(state, done)
 end
 

@@ -39,25 +39,9 @@ require("mini.base16").setup({
 -- file, so put it back or :colorscheme has nothing to report.
 vim.g.colors_name = "dotfiles-gogh"
 
-for index, color in ipairs({
-	p.black,
-	p.red,
-	p.green,
-	p.yellow,
-	p.blue,
-	p.magenta,
-	p.cyan,
-	p.white,
-	p.bright_black,
-	p.bright_red,
-	p.bright_green,
-	p.bright_yellow,
-	p.bright_blue,
-	p.bright_magenta,
-	p.bright_cyan,
-	p.bright_white,
-}) do
-	vim.g["terminal_color_" .. (index - 1)] = color
+-- Vim numbers terminal slots from zero in ANSI order.
+for index, name in ipairs(require("dotfiles.theme.palette").terminal_keys) do
+	vim.g["terminal_color_" .. (index - 1)] = p[name]
 end
 
 local inactive = theme.inactive

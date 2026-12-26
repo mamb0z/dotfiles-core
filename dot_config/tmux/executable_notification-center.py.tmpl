@@ -14,7 +14,7 @@ bell_windows = subprocess.run(
         "-f",
         "#{window_bell_flag}",
         "-F",
-        "#{session_name}:#{window_index}",
+        "#{session_name}:#{window_index}\t#{pane_title}",
     ],
     capture_output=True,
     text=True,
@@ -29,13 +29,11 @@ if not bell_windows:
 IGNORE_PATTERNS = ["zsh", "bash", "fish", "", "*.[Ll]ocal", "*-[Mm]ac[Bb]ook*"]
 
 args = ["-T", "Notifications (bells)"]
-for i, target in enumerate(bell_windows.split("\n"), start=1):
+# Split once so spaces and tabs inside the active pane title survive.
+for i, row in enumerate(bell_windows.split("\n"), start=1):
+    target, title = row.split("\t", 1)
+    title = title.strip()
     shortcut = str(i) if i <= 9 else ""
-    title = subprocess.run(
-        ["tmux", "display-message", "-t", target, "-p", "#{pane_title}"],
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
     show_title = not any(fnmatch.fnmatchcase(title, pat) for pat in IGNORE_PATTERNS)
     win_label = f" {title}" if show_title else ""
     args += [

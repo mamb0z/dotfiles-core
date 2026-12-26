@@ -24,36 +24,26 @@ local function homebrew_prefix()
 	end
 	return uname.machine == "arm64" and "/opt/homebrew" or "/usr/local"
 end
-local path_entries = {}
-for _, path in ipairs(vim.split(vim.env.PATH or "", path_sep, { plain = true, trimempty = true })) do
-	path_entries[path] = true
+-- Keep the launcher's PATH verbatim, including duplicates and empty components.
+local launcher_path = vim.env.PATH or ""
+local present = {}
+for _, path in ipairs(vim.split(launcher_path, path_sep, { plain = true })) do
+	present[path] = true
 end
-
-local function prepend_path(path)
-	local stat = vim.uv.fs_stat(path)
-	if not stat or stat.type ~= "directory" then
-		return
-	end
-
-	if path_entries[path] then
-		return
-	end
-
-	local current = vim.env.PATH or ""
-	if current == "" then
-		vim.env.PATH = path
-	else
-		vim.env.PATH = path .. path_sep .. current
-	end
-	path_entries[path] = true
-end
-
+local paths = launcher_path ~= "" and { launcher_path } or {}
 for _, path in ipairs({
 	vim.fn.expand("~/.local/bin"),
 	vim.fn.expand("~/.local/share/mise/shims"),
 	homebrew_prefix() .. "/bin",
 }) do
-	prepend_path(path)
+	local stat = not present[path] and vim.uv.fs_stat(path)
+	if stat and stat.type == "directory" then
+		table.insert(paths, 1, path)
+		present[path] = true
+	end
+end
+if #paths > 0 then
+	vim.env.PATH = table.concat(paths, path_sep)
 end
 
 -- Use the same Maple Mono family as Kitty while preserving each Neovide mode's tuned size.

@@ -1,15 +1,14 @@
 # keep file-manager colors synchronized with the active Gogh palette.
 # Yazi theme integration
 
+# Only Gogh selections generate a Yazi config or notify running instances.
+[[ -n "$gogh_theme" ]] || return 0
+
 local yazi_config="{{ .chezmoi.homeDir }}/.config/yazi/theme.toml"
-local yazi_content
 local yazi_changed=0
 local apply_reason="${_DOTFILES_THEME_APPLY_REASON:-init}"
 
-if [[ -n "$gogh_theme" ]]; then
-  # This is intentionally a direct theme.toml override rather than a generated
-  # flavor directory: flavors also require package metadata and a tmTheme file.
-  yazi_content="#:schema https://yazi-rs.github.io/schemas/theme.json
+local yazi_content="#:schema https://yazi-rs.github.io/schemas/theme.json
 # Generated from Gogh with readable UI surfaces and badge foregrounds.
 
 [app]
@@ -115,9 +114,6 @@ rules = [
   { url = \"*\", fg = \"$theme_ui_fg\" },
   { url = \"*/\", fg = \"$theme_ui_blue\" },
 ]"
-else
-  return
-fi
 
 mkdir -p "$(dirname "$yazi_config")"
 if [[ ! -f "$yazi_config" ]] || [[ "$(< "$yazi_config")" != "$yazi_content" ]]; then

@@ -11,6 +11,16 @@ local function move_half_page(direction)
 	end
 end
 
+-- Both prompt modes use the same overrides after FFF installs its preview keys.
+local page_keys = {
+	["<C-u>"] = function()
+		move_half_page("up")
+	end,
+	["<C-d>"] = function()
+		move_half_page("down")
+	end,
+}
+
 -- Snacks pickers dim the editor with a blended black float behind them; give
 -- fff's pickers the same backdrop so <leader>ff/<leader>fg match the rest.
 local function open_backdrop(input_buf)
@@ -96,24 +106,7 @@ return {
 		},
 		-- Fff has no page-selection action, so provide the Snacks-style behavior
 		-- as prompt mappings applied after its built-in preview-scroll mappings.
-		mappings = {
-			i = {
-				["<C-u>"] = function()
-					move_half_page("up")
-				end,
-				["<C-d>"] = function()
-					move_half_page("down")
-				end,
-			},
-			n = {
-				["<C-u>"] = function()
-					move_half_page("up")
-				end,
-				["<C-d>"] = function()
-					move_half_page("down")
-				end,
-			},
-		},
+		mappings = { i = page_keys, n = page_keys },
 		git = {
 			status_text_color = true,
 		},

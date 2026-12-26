@@ -1,8 +1,6 @@
 -- Persist debugger breakpoints and presentation as one session-owned payload.
 local M = {}
 
-local pending
-
 local function breakpoint_api()
 	local ok, breakpoints = pcall(require, "dap.breakpoints")
 	return ok and breakpoints or nil
@@ -107,29 +105,13 @@ function M.capture()
 	}
 end
 
-function M.stage(state)
-	-- Treat absent or malformed data as empty so debugger state cannot leak between projects.
-	pending = type(state) == "table" and state or {}
-end
-
-function M.restore(on_restored)
-	local state = pending or {}
-	pending = nil
+function M.restore(state, on_restored)
+	-- An empty slice clears the previous project's breakpoints and watches.
 	restore_breakpoints(type(state.breakpoints) == "table" and state.breakpoints or {})
 	restore_ui(type(state.ui) == "table" and state.ui or {})
 	if on_restored then
 		on_restored()
 	end
-end
-
--- The debug tab itself is suspended by the lifecycle half of this package.
--- Forward, so every session owner presents ui/session_state.lua one interface.
-function M.suspend_for_save()
-	require("dotfiles.ui.dap").suspend_for_save()
-end
-
-function M.resume_after_save()
-	require("dotfiles.ui.dap").resume_after_save()
 end
 
 return M

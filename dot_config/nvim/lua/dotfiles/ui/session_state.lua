@@ -4,11 +4,11 @@ local M = {}
 local owners = {
 	{ name = "dap", module = "dotfiles.ui.dap.session" },
 	{ name = "explorer", module = "dotfiles.ui.explorer.session" },
-	-- Only hides agent tabs during a save; they are never rebuilt from a session.
-	{ name = "agents", module = "dotfiles.ui.agent_tabs" },
 	-- Rebuild diff tabs after ordinary tabs and their sidebars have been restored.
 	{ name = "codediff", module = "dotfiles.ui.codediff.session" },
 }
+
+local pending
 
 function M.capture()
 	local state = {}
@@ -20,40 +20,31 @@ end
 
 function M.stage(extra_data)
 	local ok, state = pcall(vim.json.decode, extra_data)
-	if not ok or type(state) ~= "table" then
-		return
-	end
-
-	for _, owner in ipairs(owners) do
-		-- Every owner sees missing data so switching from an older session clears global plugin state.
-		require(owner.module).stage(state[owner.name])
-	end
+	-- Keep one payload until restore starts. Missing or invalid data resets each owner.
+	pending = ok and type(state) == "table" and state or nil
 end
 
---- Owner-managed tabs are removed before mksession runs, so the native snapshot
---- holds only ordinary windows and the companion data recreates the rest. Owners
---- with no transient tabs simply define neither hook.
+local function live_hooks(method)
+	require("dotfiles.ui.dap")[method]()
+	-- Agents stay live in tmux. Hide their tabs for a save only if they have been used.
+	local agents = package.loaded["dotfiles.ui.agent_tabs"]
+	if agents then
+		agents[method]()
+	end
+	require("dotfiles.ui.codediff.session")[method]()
+end
+
 function M.suspend_for_save()
-	for _, owner in ipairs(owners) do
-		local module = require(owner.module)
-		if module.suspend_for_save then
-			module.suspend_for_save()
-		end
-	end
+	live_hooks("suspend_for_save")
 end
 
---- Manual saves put the live UI back once the snapshot is complete; an exit
---- leaves that work to the next restore.
 function M.resume_after_save()
-	for _, owner in ipairs(owners) do
-		local module = require(owner.module)
-		if module.resume_after_save then
-			module.resume_after_save()
-		end
-	end
+	live_hooks("resume_after_save")
 end
 
 function M.restore()
+	local state = pending or {}
+	pending = nil
 	local function restore_owner(index)
 		local owner = owners[index]
 		if not owner then
@@ -61,7 +52,8 @@ function M.restore()
 		end
 
 		-- Wait for asynchronous owners before another one is allowed to change the active tab.
-		require(owner.module).restore(function()
+		local slice = state[owner.name]
+		require(owner.module).restore(type(slice) == "table" and slice or {}, function()
 			restore_owner(index + 1)
 		end)
 	end

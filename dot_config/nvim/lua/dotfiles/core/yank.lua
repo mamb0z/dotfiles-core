@@ -26,12 +26,10 @@ function M.value(kind)
 		if not root then
 			return nil, "No Git repository available"
 		end
-		-- symbolic-ref rather than `rev-parse --abbrev-ref`: on a detached head
-		-- the latter answers the literal "HEAD", which is not a branch to yank.
-		local value = kind == "branch"
-				and cli.capture({ "git", "-C", root, "symbolic-ref", "--quiet", "--short", "HEAD" })
-			or cli.capture({ "git", "-C", root, "rev-parse", "--verify", "HEAD" })
-		return value,
+		-- A missing branch on detached HEAD must leave the clipboard alone.
+		local command = kind == "branch" and { "git", "-C", root, "symbolic-ref", "--quiet", "--short", "HEAD" }
+			or { "git", "-C", root, "rev-parse", "--verify", "HEAD" }
+		return cli.capture(command),
 			kind == "branch" and "No Git branch available (outside a repository or detached HEAD)"
 				or "No Git HEAD commit available"
 	end

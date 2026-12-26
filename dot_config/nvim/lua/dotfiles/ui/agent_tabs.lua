@@ -3,7 +3,7 @@
 local M = {}
 
 local suspended = {}
-local stand_in
+local focused, stand_in
 
 --- True when a file is open next to the agent; sidebars such as the explorer do not count.
 local function has_file(tab)
@@ -113,8 +113,10 @@ end
 --- so it stopped to ask whenever the same agent was still running for another project.
 function M.toggle(name)
 	local session = require("sidekick.cli.session")
+	-- Every candidate must match the project selected for this keypress.
+	local cwd = session.cwd()
 	for _, terminal in pairs(require("sidekick.cli.terminal").terminals) do
-		if terminal.tool.name == name and terminal.cwd == session.cwd() then
+		if terminal.tool.name == name and terminal.cwd == cwd then
 			if terminal:is_running() then
 				terminal:toggle()
 				if terminal:is_open() then
@@ -141,17 +143,20 @@ end
 --- A saved session cannot hold a live agent, so an open one would come back as an
 --- empty tab. The agent itself keeps running while its tab is closed.
 function M.suspend_for_save()
-	suspended = {}
+	suspended, focused = {}, nil
 	-- Nothing to hide unless Sidekick was used; saving should not load it.
 	local sidekick = package.loaded["sidekick.cli.terminal"]
 	for _, terminal in pairs(sidekick and sidekick.terminals or {}) do
 		if terminal:is_open() then
-			table.insert(suspended, { terminal = terminal, focused = terminal:is_focused() })
+			table.insert(suspended, terminal)
+			if terminal:is_focused() then
+				focused = terminal
+			end
 		end
 	end
 	local tabs = vim.api.nvim_list_tabpages()
-	for _, entry in ipairs(suspended) do
-		entry.terminal:hide()
+	for _, terminal in ipairs(suspended) do
+		terminal:hide()
 	end
 	-- With only agents open, hiding them just now opened a file tab in their place.
 	local current = vim.api.nvim_get_current_tabpage()
@@ -159,34 +164,22 @@ function M.suspend_for_save()
 end
 
 function M.resume_after_save()
-	local entries, extra_tab = suspended, stand_in
-	suspended, stand_in = {}, nil
+	local terminals, active, extra_tab = suspended, focused, stand_in
+	suspended, focused, stand_in = {}, nil, nil
 	if vim.v.exiting ~= vim.NIL then
 		return
 	end
-	for _, entry in ipairs(entries) do
-		entry.terminal:open_win()
+	for _, terminal in ipairs(terminals) do
+		terminal:open_win()
 	end
-	-- Focus last, so a manual save leaves the user on the agent they were using.
-	for _, entry in ipairs(entries) do
-		if entry.focused then
-			entry.terminal:focus()
-		end
+	-- Restore focus after every terminal has its window back.
+	if active then
+		active:focus()
 	end
 	-- Saving should not change which tabs are open.
 	if extra_tab and vim.api.nvim_tabpage_is_valid(extra_tab) then
 		vim.cmd(vim.api.nvim_tabpage_get_number(extra_tab) .. "tabclose")
 	end
-end
-
--- Agents are reopened by key, where tmux restores the conversation, so a session
--- has nothing to record or rebuild.
-function M.capture() end
-
-function M.stage() end
-
-function M.restore(done)
-	done()
 end
 
 return M

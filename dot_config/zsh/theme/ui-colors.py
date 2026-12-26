@@ -12,16 +12,18 @@ def luminance(color):
     return sum(weight * (c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c, weight in zip(channels, (.2126, .7152, .0722)))
 
 
-def contrast(a, b):
-    low, high = sorted((luminance(a), luminance(b)))
+def contrast_ratio(a, b):
+    low, high = sorted((a, b))
     return (high + .05) / (low + .05)
 
 
 def readable(color, background, minimum=4.5):
-    target = max(('#000000', '#ffffff'), key=lambda c: contrast(c, background))
+    # Only the candidate changes during the shade search.
+    fixed = luminance(background)
+    target = '#ffffff' if contrast_ratio(1, fixed) > contrast_ratio(0, fixed) else '#000000'
     for step in range(101):
         candidate = blend(target, color, step / 100)
-        if contrast(candidate, background) >= minimum:
+        if contrast_ratio(luminance(candidate), fixed) >= minimum:
             return candidate
     return target
 
@@ -31,9 +33,10 @@ def tint(accent, background, foreground, amount, minimum):
     # text still clears `minimum`. A palette that is already low-contrast by
     # design (Solarized, the softer Everforests) has little headroom to spend on
     # a diff background, and legibility outranks the strength of the tint.
+    fixed = luminance(foreground)
     for step in range(round(amount * 100), -1, -1):
         candidate = blend(accent, background, step / 100)
-        if contrast(foreground, candidate) >= minimum:
+        if contrast_ratio(fixed, luminance(candidate)) >= minimum:
             return candidate
     return background
 

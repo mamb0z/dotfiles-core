@@ -22,47 +22,16 @@ M.defaults = {
 	bright_white = "#a6adc8",
 }
 
-local ansi_keys = {
-	"bg",
-	"fg",
-	"black",
-	"red",
-	"green",
-	"yellow",
-	"blue",
-	"magenta",
-	"cyan",
-	"white",
-	"bright_black",
-	"bright_red",
-	"bright_green",
-	"bright_yellow",
-	"bright_blue",
-	"bright_magenta",
-	"bright_cyan",
-	"bright_white",
-}
-
-local fallbacks = {
-	bg = "ui_bg",
-	fg = "ui_fg",
-	black = "bg",
-	red = "bright_red",
-	green = "bright_green",
-	yellow = "bright_yellow",
-	blue = "bright_blue",
-	magenta = "bright_magenta",
-	cyan = "bright_cyan",
-	white = "fg",
-	bright_black = "black",
-	bright_red = "red",
-	bright_green = "green",
-	bright_yellow = "yellow",
-	bright_blue = "blue",
-	bright_magenta = "magenta",
-	bright_cyan = "cyan",
-	bright_white = "white",
-}
+-- The terminal numbers the eight base colors first and their bright partners second.
+local base = { "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white" }
+M.terminal_keys = vim.list_extend({}, base)
+local fallbacks = { bg = "ui_bg", fg = "ui_fg", black = "bg", white = "fg" }
+for _, name in ipairs(base) do
+	local bright = "bright_" .. name
+	table.insert(M.terminal_keys, bright)
+	fallbacks[name] = fallbacks[name] or bright
+	fallbacks[bright] = name
+end
 
 function M.pick(palette, name, fallback)
 	return palette[name] or palette[fallback] or M.defaults[name] or M.defaults[fallback]
@@ -90,24 +59,28 @@ local function relative_luminance(hex)
 	return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
 end
 
-function M.contrast(left, right)
-	local left_luminance = relative_luminance(left)
-	local right_luminance = relative_luminance(right)
+local function contrast_ratio(left_luminance, right_luminance)
 	local lighter = math.max(left_luminance, right_luminance)
 	local darker = math.min(left_luminance, right_luminance)
 	return (lighter + 0.05) / (darker + 0.05)
 end
 
+function M.contrast(left, right)
+	return contrast_ratio(relative_luminance(left), relative_luminance(right))
+end
+
 -- Preserve the palette hue where possible, but lift dark colors (or darken
 -- light ones) until small editor text remains readable on its surface.
 function M.ensure_contrast(color, background, minimum)
-	if M.contrast(color, background) >= minimum then
+	-- The background is fixed throughout the shade search.
+	local bg = relative_luminance(background)
+	if contrast_ratio(relative_luminance(color), bg) >= minimum then
 		return color
 	end
-	local target = M.contrast("#ffffff", background) > M.contrast("#000000", background) and "#ffffff" or "#000000"
+	local target = contrast_ratio(1, bg) > contrast_ratio(0, bg) and "#ffffff" or "#000000"
 	for step = 1, 100 do
 		local candidate = M.blend(target, color, step / 100)
-		if M.contrast(candidate, background) >= minimum then
+		if contrast_ratio(relative_luminance(candidate), bg) >= minimum then
 			return candidate
 		end
 	end
@@ -140,14 +113,11 @@ function M.resolve(theme)
 	local roles = theme.roles or {}
 	local colors = {}
 
-	for _, name in ipairs(ansi_keys) do
+	-- Legacy UI aliases participate in the same lookup as the terminal slots.
+	for name in pairs(M.defaults) do
 		colors[name] = M.pick(raw, name, fallbacks[name])
 	end
 
-	-- UI aliases may be the only foreground/background supplied by an older
-	-- generated theme, so honor them before falling back to the complete base.
-	colors.bg = raw.bg or raw.ui_bg or M.defaults.bg
-	colors.fg = raw.fg or raw.ui_fg or M.defaults.fg
 	-- Guard Normal text at the shared palette boundary so every editor surface
 	-- starts with readable foreground/background contrast.
 	colors.fg = roles.terminal_fg or M.ensure_contrast(colors.fg, colors.bg, 4.5)
@@ -169,6 +139,9 @@ function M.resolve(theme)
 		terminal = syntax.cyan,
 	}
 
+	-- Inactive windows share the guide shade and statusline sections share their own surface.
+	local guide = roles.guide or M.blend(colors.fg, colors.bg, 0.22)
+	local section = roles.surface or M.blend(colors.fg, colors.bg, 0.07)
 	local resolved = {
 		name = theme.name,
 		colorscheme = theme.colorscheme or "dotfiles-gogh",
@@ -182,16 +155,16 @@ function M.resolve(theme)
 		-- Terminal gray slots can equal normal text; derive editor hierarchy instead.
 		comment = roles.prompt_muted or M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.55), colors.bg, 4.5),
 		muted = roles.prompt_muted or M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.65), colors.bg, 4.5),
-		guide = roles.guide or M.blend(colors.fg, colors.bg, 0.22),
+		guide = guide,
 		-- Borders are structural rather than prose, so the 3:1 UI-component floor applies.
 		border = roles.border or M.ensure_contrast(M.blend(colors.fg, colors.bg, 0.35), colors.bg, 3),
 		cursorline = roles.cursorline or M.blend(colors.fg, colors.bg, 0.055),
 		surface = roles.surface or M.blend(colors.fg, colors.bg, 0.09),
 		surface_high = roles.surface_high or M.blend(colors.fg, colors.bg, 0.16),
 		selection = roles.selection or M.blend(accents.normal, colors.bg, 0.30),
-		inactive = roles.guide or M.blend(colors.fg, colors.bg, 0.22),
-		section_bg = roles.surface or M.blend(colors.fg, colors.bg, 0.07),
-		section_alt = roles.surface or M.blend(colors.fg, colors.bg, 0.07),
+		inactive = guide,
+		section_bg = section,
+		section_alt = section,
 	}
 
 	-- Selected rows have their own foreground so light and dark palettes both work.

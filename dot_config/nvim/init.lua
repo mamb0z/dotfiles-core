@@ -6,27 +6,30 @@ vim.g.nvim_preview = vim.env.NVIM_PREVIEW == "1"
 -- AI completion backend for the blink menu: "copilot" (needs a Copilot
 -- subscription), "minuet" (local Ollama), or "off". An environment override
 -- lets a launch disable inference without changing the shared config.
-vim.g.ai_completion = vim.env.NVIM_AI_COMPLETION or vim.g.ai_completion or "minuet"
+local backend = vim.env.NVIM_AI_COMPLETION or vim.g.ai_completion or "minuet"
+-- All plugin specs see the same decision, including previews and unrecognized settings.
+vim.g.ai_completion = not vim.g.nvim_preview and (backend == "copilot" or backend == "minuet") and backend or nil
 
 -- Keymaps require project-manager.nvim before lazy.setup runs, so clone it into
 -- lazy's own plugin directory on first start and put it on the rtp this early.
 -- Lazy then manages updates there through plugins/tools/project-manager.lua.
-local project_manager_path = vim.fn.stdpath("data") .. "/lazy/project-manager.nvim"
-if not vim.uv.fs_stat(project_manager_path) then
-	local clone_output = vim.fn.system({
-		"git",
-		"clone",
-		"--filter=blob:none",
-		-- Plugin lives under the renamed GitHub account (was pradeepcodes1).
-		"https://github.com/mamb0z/project-manager.nvim",
-		project_manager_path,
-	})
-	if vim.v.shell_error ~= 0 then
-		vim.fn.delete(project_manager_path, "rf")
-		error("Failed to clone project-manager.nvim:\n" .. clone_output)
+local function install_plugin(repo, flags, label)
+	local path = vim.fn.stdpath("data") .. "/lazy/" .. vim.fs.basename(repo)
+	if not vim.uv.fs_stat(path) then
+		local command = { "git", "clone", "--filter=blob:none" }
+		vim.list_extend(command, flags)
+		vim.list_extend(command, { "https://github.com/" .. repo, path })
+		local output = vim.fn.system(command)
+		if vim.v.shell_error ~= 0 then
+			-- Remove a partial clone so the next launch can retry.
+			vim.fn.delete(path, "rf")
+			error("Failed to clone " .. label .. ":\n" .. output)
+		end
 	end
+	vim.opt.rtp:prepend(path)
 end
-vim.opt.rtp:prepend(project_manager_path)
+
+install_plugin("mamb0z/project-manager.nvim", {}, "project-manager.nvim")
 
 require("dotfiles.core.options")
 -- Selection-only whitespace glyphs now come from plugins/editor/visual-whitespace.lua.
@@ -43,24 +46,8 @@ end, { desc = "Open the Nvim LSP client log" })
 local theme = require("dotfiles.theme")
 local theme_config = theme.prepare()
 
--- Bootstrap lazy.nvim if missing
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.uv.fs_stat(lazypath) then
-	local clone_output = vim.fn.system({
-		"git",
-		"clone",
-		"--filter=blob:none",
-		"--branch=v11.17.5",
-		"--single-branch",
-		"https://github.com/folke/lazy.nvim",
-		lazypath,
-	})
-	if vim.v.shell_error ~= 0 then
-		vim.fn.delete(lazypath, "rf")
-		error("Failed to clone lazy.nvim v11.17.5:\n" .. clone_output)
-	end
-end
-vim.opt.rtp:prepend(lazypath)
+-- Pin the bootstrap clone to the same lazy.nvim release on every host.
+install_plugin("folke/lazy.nvim", { "--branch=v11.17.5", "--single-branch" }, "lazy.nvim v11.17.5")
 
 require("lazy").setup({
 	-- One directory per concern. deps holds libraries nothing calls directly;

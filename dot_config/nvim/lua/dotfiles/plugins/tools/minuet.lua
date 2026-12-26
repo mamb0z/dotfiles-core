@@ -31,8 +31,8 @@ return {
 	{
 		"milanglacier/minuet-ai.nvim",
 		dependencies = { "nvim-lua/plenary.nvim" },
-		-- A preview window is read-only, so completion there is wasted inference.
-		enabled = not vim.g.nvim_preview and vim.g.ai_completion == "minuet",
+		-- Startup already excludes previews when selecting the provider.
+		enabled = vim.g.ai_completion == "minuet",
 		lazy = true,
 		opts = {
 			-- Completions run constantly, so their notices and errors stay out of the messages.

@@ -69,11 +69,7 @@ local function apply_file_window_options(buf)
 		if vim.api.nvim_win_get_config(win).relative == "" then
 			-- Remember each window's explicit choice for this buffer when it is revisited.
 			local overrides = vim.w[win].dotfiles_wrap_overrides or {}
-			local wrap = overrides[tostring(buf)]
-			if wrap == nil then
-				wrap = is_file
-			end
-			vim.wo[win].wrap = is_file and wrap
+			vim.wo[win].wrap = is_file and overrides[tostring(buf)] ~= false
 			-- comfy-line-numbers draws signs through %s, so with the default "auto"
 			-- the gutter appears and vanishes as gitsigns/diagnostics come and go,
 			-- shifting the code sideways. Reserve it in file windows only. [0] is
@@ -188,9 +184,14 @@ vim.g.health = vim.tbl_deep_extend("force", vim.g.health or {}, { style = "float
 vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
 	group = group,
 	desc = "Reload buffers changed outside Neovim",
-	callback = function()
-		if vim.fn.mode() ~= "c" and vim.bo.buftype == "" then
-			vim.cmd.checktime()
+	callback = function(event)
+		if vim.fn.mode() ~= "c" and vim.bo[event.buf].buftype == "" then
+			-- Returning to the editor checks all files. A local switch checks just the entering file.
+			if event.event == "BufEnter" then
+				vim.cmd.checktime(tostring(event.buf))
+			else
+				vim.cmd.checktime()
+			end
 		end
 	end,
 })

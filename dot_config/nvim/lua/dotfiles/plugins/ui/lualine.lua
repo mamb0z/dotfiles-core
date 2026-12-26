@@ -10,15 +10,16 @@ return {
 			local path_util = require("project-manager.util.path")
 			local theme_state = require("dotfiles.theme")
 			local lib_patterns = {
-				"/node_modules/",
-				"/vendor/",
 				"/%.venv/",
-				"/site%-packages/",
 				"/%.cargo/registry/",
 				"/go/pkg/mod/",
 				"/%.m2/repository/",
 				"/%.gradle/caches/",
 			}
+			-- Display-only caches above must never enter the read-only autocmd patterns.
+			for _, name in ipairs(require("dotfiles.lsp.library_paths").common_directories) do
+				table.insert(lib_patterns, "/" .. vim.pesc(name) .. "/")
+			end
 
 			local function is_lib_path(path)
 				for _, pattern in ipairs(lib_patterns) do
@@ -52,17 +53,8 @@ return {
 					return vim.fs.relpath(root, normalized)
 				end
 
-				local label
-				if vim.fn.winwidth(0) < 80 then
-					label = vim.fn.expand("%:t")
-				else
-					local home = vim.fn.expand("$HOME")
-					if path == home or vim.startswith(path, home .. "/") then
-						label = "~" .. path:sub(#home + 1)
-					else
-						label = path
-					end
-				end
+				-- Wide windows show the home-relative path, narrow ones show the filename.
+				local label = vim.fn.fnamemodify(path, vim.fn.winwidth(0) < 80 and ":t" or ":~")
 
 				-- A real file outside the project root and outside any known
 				-- dependency cache wandered in from somewhere else entirely.

@@ -72,13 +72,15 @@ end, { desc = "Toggle fold" })
 -- the project reset go through this.
 local function close_panels()
 	require("dotfiles.ui.explorer").close_all()
-	pcall(function()
-		-- Close the owning debug tab as well as its dap-ui windows.
+	-- Let loaded owners tear down their panels without loading plugins on reset.
+	if package.loaded["dotfiles.ui.dap"] or package.loaded.dapui then
 		require("dotfiles.ui.dap").close()
-	end)
-	pcall(function()
-		require("neotest").summary.close()
-	end)
+	end
+	local neotest = package.loaded.neotest
+	-- Neotest can be loaded before its summary consumer is registered.
+	if neotest and neotest.summary then
+		neotest.summary.close()
+	end
 end
 
 -- Pickers. `fz`, `fw`, and `ft` are project-only, since a directory-wide search needs
@@ -184,6 +186,16 @@ if not vim.g.nvim_preview then
 			picker.list:view(best_idx)
 		end
 	end
+	-- Both windows use the same actions. The input also listens in insert mode.
+	local symbol_keys = {
+		["<c-j>"] = "next_match",
+		["<c-k>"] = "prev_match",
+		["<c-s-j>"] = "list_down",
+		["<c-s-k>"] = "list_up",
+	}
+	local input_keys = vim.tbl_map(function(action)
+		return { action, mode = { "i", "n" } }
+	end, symbol_keys)
 	map("n", "<leader>s", function()
 		local symbol_picker
 		-- LuaLS reports table entries as variables, objects, arrays, and keys, so
@@ -231,24 +243,7 @@ if not vim.g.nvim_preview then
 					symbol_match_jump(picker, -1)
 				end,
 			},
-			win = {
-				input = {
-					keys = {
-						["<c-j>"] = { "next_match", mode = { "i", "n" } },
-						["<c-k>"] = { "prev_match", mode = { "i", "n" } },
-						["<c-s-j>"] = { "list_down", mode = { "i", "n" } },
-						["<c-s-k>"] = { "list_up", mode = { "i", "n" } },
-					},
-				},
-				list = {
-					keys = {
-						["<c-j>"] = "next_match",
-						["<c-k>"] = "prev_match",
-						["<c-s-j>"] = "list_down",
-						["<c-s-k>"] = "list_up",
-					},
-				},
-			},
+			win = { input = { keys = input_keys }, list = { keys = symbol_keys } },
 		})
 	end, { desc = "Find symbols in file" })
 	-- Uppercase S keeps workspace symbols beside the document-symbol picker.
@@ -295,28 +290,31 @@ map("n", "<leader>ud", function()
 	vim.diagnostic.enable(not vim.diagnostic.is_enabled())
 end, { desc = "Toggle diagnostics" })
 
--- Buffer and global pauses compose, so a local opt-out survives a global re-enable.
+-- Flip only the chosen scope so a buffer pause survives a global re-enable.
+local function flip(scope, flag)
+	local state = scope == "buffer" and vim.b or vim.g
+	state[flag] = not state[flag]
+	return state[flag]
+end
+
 for lhs, scope in pairs({ ["<leader>uf"] = "buffer", ["<leader>uF"] = "global" }) do
 	map("n", lhs, function()
-		local state = scope == "buffer" and vim.b or vim.g
-		state.disable_autoformat = not state.disable_autoformat
-		vim.notify("Autoformat (" .. scope .. "): " .. (state.disable_autoformat and "off" or "on"))
+		local disabled = flip(scope, "disable_autoformat")
+		vim.notify("Autoformat (" .. scope .. "): " .. (disabled and "off" or "on"))
 	end, { desc = "Toggle autoformat (" .. scope .. ")" })
 end
 
--- Pausing AI leaves language-server and snippet completion available in Blink.
 if not vim.g.nvim_preview then
 	for lhs, scope in pairs({ ["<leader>ua"] = "buffer", ["<leader>uA"] = "global" }) do
 		map("n", lhs, function()
-			if vim.g.ai_completion ~= "minuet" and vim.g.ai_completion ~= "copilot" then
+			if not vim.g.ai_completion then
 				vim.notify("AI completion is off; choose a backend with NVIM_AI_COMPLETION before launching")
 				return
 			end
-			local state = scope == "buffer" and vim.b or vim.g
-			state.ai_completion_disabled = not state.ai_completion_disabled
-			-- Drop visible or cached suggestions from the previous completion context.
+			local disabled = flip(scope, "ai_completion_disabled")
+			-- Hide suggestions after the scope flag changes so Blink sees the new state.
 			require("blink.cmp").hide()
-			vim.notify("AI completion (" .. scope .. "): " .. (state.ai_completion_disabled and "off" or "on"))
+			vim.notify("AI completion (" .. scope .. "): " .. (disabled and "off" or "on"))
 		end, { desc = "Toggle AI completion (" .. scope .. ")" })
 	end
 end
@@ -451,17 +449,15 @@ map("i", "<A-Right>", "<C-o>w", opts) -- forward one word
 
 -- Reuse the whole-review tab; pressing the same shortcut there switches its layout.
 map("n", "<leader>gD", function()
-	for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
-		if vim.t[tab].codediff_mode == "explorer" then
-			if tab == vim.api.nvim_get_current_tabpage() then
-				require("dotfiles.ui.codediff").toggle_layout()
-			else
-				vim.api.nvim_set_current_tabpage(tab)
-			end
-			return
-		end
+	local review = require("dotfiles.ui.codediff")
+	local tab = review.find_review()
+	if not tab then
+		vim.cmd("CodeDiff")
+	elseif tab == vim.api.nvim_get_current_tabpage() then
+		review.toggle_layout()
+	else
+		vim.api.nvim_set_current_tabpage(tab)
 	end
-	vim.cmd("CodeDiff")
 end, { desc = "CodeDiff review" })
 map("n", "<leader>gd", "<cmd>CodeDiff file HEAD<CR>", { desc = "CodeDiff current file" })
 map("n", "<leader>gc", function()
@@ -535,7 +531,8 @@ map("n", "<leader>N", function()
 		local header =
 			string.format("[%s] %s", entry.level, entry.title and entry.title ~= "" and entry.title or "notify")
 		table.insert(lines, header)
-		vim.list_extend(lines, vim.split(entry.msg, "\n", { plain = true }))
+		-- Embedded line breaks are already part of the notification text.
+		table.insert(lines, entry.msg)
 		table.insert(lines, "")
 	end
 

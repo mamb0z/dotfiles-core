@@ -1,19 +1,29 @@
 local M = {}
 
+-- A newly opened review can exclude itself when checking for an existing tab.
+function M.find_review(exclude)
+	for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+		if tab ~= exclude and vim.t[tab].codediff_mode == "explorer" then
+			return tab
+		end
+	end
+end
+
 local function navigate_file(direction)
-	return function()
+	return function(count)
 		local lifecycle = require("codediff.ui.lifecycle")
 		local tab = vim.api.nvim_get_current_tabpage()
-		local panel = lifecycle.get_panel(tab)
-		local win = panel and panel.view and panel.view.winid
 		local navigate = require("codediff")[direction .. "_file"]
-		-- CodeDiff temporarily focuses the tree; use that stable window as its return target.
-		if win and vim.api.nvim_win_is_valid(win) then
-			vim.api.nvim_win_call(win, navigate)
-		else
-			navigate()
+		for _ = 1, count or 1 do
+			local panel = lifecycle.get_panel(tab)
+			local win = panel and panel.view and panel.view.winid
+			if win and vim.api.nvim_win_is_valid(win) then
+				vim.api.nvim_win_call(win, navigate)
+			else
+				navigate()
+			end
 		end
-		-- File selection can replace diff windows, so resolve the editor again after it finishes.
+		-- Selection can replace editor windows. Refocus once after the final step.
 		vim.schedule(function()
 			if vim.api.nvim_get_current_tabpage() ~= tab then
 				return
@@ -75,6 +85,7 @@ local function heads()
 	end
 
 	local function page_files(direction)
+		local navigate = navigate_file(direction)
 		return function()
 			local panel = require("codediff.ui.lifecycle").get_panel(vim.api.nvim_get_current_tabpage())
 			local explorer = panel and panel.name == "explorer" and panel.view
@@ -83,12 +94,7 @@ local function heads()
 					and vim.api.nvim_win_is_valid(explorer.winid)
 					and vim.api.nvim_win_get_height(explorer.winid)
 				or 2
-			local navigate = navigate_file(direction == "up" and "prev" or "next")
-
-			-- Match picker page movement by advancing half the visible explorer rows.
-			for _ = 1, math.max(1, math.floor(height / 2)) do
-				navigate()
-			end
+			navigate(math.max(1, math.floor(height / 2)))
 		end
 	end
 
@@ -97,8 +103,8 @@ local function heads()
 		{ "k", navigate_hunks_across_files("prev"), desc = "Previous hunk across files" },
 		{ "<C-j>", navigate_file("next"), desc = "Next file / history commit" },
 		{ "<C-k>", navigate_file("prev"), desc = "Previous file / history commit" },
-		{ "<C-Down>", page_files("down"), desc = "Next explorer page" },
-		{ "<C-Up>", page_files("up"), desc = "Previous explorer page" },
+		{ "<C-Down>", page_files("next"), desc = "Next explorer page" },
+		{ "<C-Up>", page_files("prev"), desc = "Previous explorer page" },
 		{ "t", M.toggle_layout, desc = "Toggle one/two pane layout" },
 		{ "s", hunk_action("stage"), desc = "Stage hunk" },
 		{ "u", hunk_action("unstage"), desc = "Unstage hunk" },

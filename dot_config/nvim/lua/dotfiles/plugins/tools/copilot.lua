@@ -5,12 +5,11 @@ return {
 		"zbirenbaum/copilot.lua",
 		cmd = "Copilot",
 		event = "InsertEnter",
-		-- A preview window is one read-only buffer; a language server there can
-		-- only cost a process and a keychain prompt.
-		-- Also off unless init.lua selects Copilot as the AI completion backend.
-		enabled = not vim.g.nvim_preview and vim.g.ai_completion == "copilot",
-		config = function()
-			require("copilot").setup({
+		-- Startup enables at most one provider, and Blink owns its suggestion UI.
+		enabled = vim.g.ai_completion == "copilot",
+		main = "copilot",
+		opts = function()
+			return {
 				-- Both off again: blink-copilot already shows Copilot in the menu,
 				-- so ghost text and the panel would duplicate every suggestion.
 				suggestion = { enabled = false }, -- ghost text competes with the menu
@@ -26,7 +25,7 @@ return {
 				filetypes = {
 					java = false,
 				},
-			})
+			}
 		end,
 	},
 }

@@ -108,6 +108,10 @@ _load_theme_colors() {
   export _DOTFILES_THEME_NAME="$theme_name"
   export _DOTFILES_THEME_MODE=$(_get_theme_field "$color_file" "Mode")
 
+  # Delta reads bat syntax themes too. Older imports may omit this setting.
+  if [[ -z "$bat_theme" ]]; then
+    [[ "$_DOTFILES_THEME_MODE" == light ]] && bat_theme=OneHalfLight || bat_theme=TwoDark
+  fi
   _export_or_unset _DOTFILES_NVIM_COLORSCHEME "$nvim_colorscheme"
   _export_or_unset _DOTFILES_NVIM_LUALINE "$nvim_lualine"
   _export_or_unset _DOTFILES_NVIM_BACKGROUND "$nvim_background"
@@ -140,12 +144,28 @@ _ensure_theme_available() {
   _gogh_import_slug "${theme_name#gogh-}"
 }
 
+# Include the final newline so a truncated config gets repaired.
+_theme_matches() {
+  [[ -f "$1" ]] && cmp -s "$1" <(print -r -- "$2")
+}
+
 # Readers in other processes must see either the old file or the complete new one.
 _theme_write() {
   local target="$1" tmp
   mkdir -p "${target:h}" || return 1
+  # App configs retain their mode on replacement and follow the umask on creation.
+  local mode=600
+  if [[ "${3:-}" == config ]]; then
+    mode='=rw'
+    if [[ -f "$target" ]]; then
+      local -a metadata
+      zmodload -F zsh/stat b:zstat && zstat -A metadata +mode "$target" || return 1
+      # zsh treats a leading zero as decimal, so spell the permission mask explicitly in base eight.
+      printf -v mode '%o' "$((metadata[1] & 8#777))"
+    fi
+  fi
   tmp=$(mktemp "$target.XXXXXX") || return 1
-  if ! print -r -- "$2" >| "$tmp" || ! mv -f "$tmp" "$target"; then
+  if ! print -r -- "$2" >| "$tmp" || ! chmod "$mode" "$tmp" || ! mv -f "$tmp" "$target"; then
     rm -f "$tmp"
     return 1
   fi

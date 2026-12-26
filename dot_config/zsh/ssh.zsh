@@ -37,16 +37,22 @@ ssh() {
     return
   fi
 
-  # Plain path. Inside local tmux, surface the target host in the status bar
-  # (status-right renders #{@ssh_host}); this is also the path taken when the
-  # kitten is skipped because of tmux, so the two stay consistent.
+  # Only tmux needs the resolved host for its status bar.
+  if [[ -z "$TMUX" ]]; then
+    command ssh "$@"
+    return
+  fi
   local host
   host=$(command ssh -G "$@" 2>/dev/null | awk '/^hostname /{print $2}')
   [[ -z "$host" ]] && host="${@: -1}"
 
-  [[ -n "$TMUX" ]] && tmux set -p @ssh_host "$host"
-  command ssh "$@"
-  [[ -n "$TMUX" ]] && tmux set -p -u @ssh_host
+  tmux set -p @ssh_host "$host"
+  {
+    command ssh "$@"
+    return $?
+  } always {
+    tmux set -p -u @ssh_host
+  }
 }
 
 # sshm host manager.

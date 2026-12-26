@@ -12,7 +12,7 @@ local references = require("dotfiles.lsp.references")
 local function parse_import_fqcn()
 	local line = vim.api.nvim_get_current_line()
 
-	-- Regular import: import com.example.MyClass;
+	-- Wildcards stay on the normal LSP path. Only named imports need the fallback.
 	local fqcn = line:match("^%s*import%s+([%w%.]+)%s*;")
 	if fqcn then
 		return fqcn
@@ -33,11 +33,6 @@ end
 --- Navigate to a class definition by its FQCN using workspace/symbol search.
 local function goto_class_by_fqcn(fqcn)
 	if not require("project-manager.state").is_open() then
-		return
-	end
-
-	if fqcn:match("%*$") then
-		vim.notify("Cannot navigate to wildcard import", vim.log.levels.WARN)
 		return
 	end
 
@@ -66,29 +61,25 @@ local function goto_class_by_fqcn(fqcn)
 			[11] = true, -- Interface
 			[10] = true, -- Enum
 		}
+		-- Remember the first eligible simple name while looking for the exact class.
+		local match
 		for _, sym in ipairs(results) do
 			if class_kinds[sym.kind] then
 				local container = sym.containerName or ""
-				local sym_fqcn = container ~= "" and (container .. "." .. sym.name) or sym.name
-				if sym_fqcn == fqcn then
-					local loc = sym.location
-					vim.schedule(function()
-						vim.lsp.util.show_document(loc, "utf-8", { focus = true })
-					end)
-					return
+				local qualified = container ~= "" and container .. "." .. sym.name or sym.name
+				if qualified == fqcn then
+					match = sym
+					break
+				elseif not match and sym.name == simple_name then
+					match = sym
 				end
 			end
 		end
-
-		-- Fallback: first class/interface/enum matching simple name
-		for _, sym in ipairs(results) do
-			if class_kinds[sym.kind] and sym.name == simple_name then
-				local loc = sym.location
-				vim.schedule(function()
-					vim.lsp.util.show_document(loc, "utf-8", { focus = true })
-				end)
-				return
-			end
+		if match then
+			vim.schedule(function()
+				vim.lsp.util.show_document(match.location, "utf-8", { focus = true })
+			end)
+			return
 		end
 
 		vim.notify("No class found for: " .. fqcn, vim.log.levels.WARN)
@@ -103,17 +94,38 @@ local function smart_definition()
 		return
 	end
 
-	-- Try standard definition first; if it fails, fall back to workspace symbol
-	local params = vim.lsp.util.make_position_params(0, "utf-8")
-	vim.lsp.buf_request(0, "textDocument/definition", params, function(err, result)
-		if not err and result and (not vim.islist(result) or #result > 0) then
-			-- Standard definition worked, use default handler
-			vim.schedule(function()
-				vim.lsp.buf.definition()
-			end)
-		else
-			-- Fall back to workspace symbol search
+	-- Use the replies for the original cursor position, even if the user has since moved.
+	local buf = vim.api.nvim_get_current_buf()
+	local win = vim.api.nvim_get_current_win()
+	local from = vim.fn.getpos(".")
+	from[1] = buf
+	local tagname = vim.fn.expand("<cword>")
+	vim.lsp.buf_request_all(buf, "textDocument/definition", function(client)
+		return vim.lsp.util.make_position_params(0, client.offset_encoding)
+	end, function(results)
+		local items = {}
+		for id, response in pairs(results) do
+			local result = response.result
+			local client = vim.lsp.get_client_by_id(id)
+			if client and type(result) == "table" and not response.err then
+				local locations = vim.islist(result) and result or { result }
+				vim.list_extend(items, vim.lsp.util.locations_to_items(locations, client.offset_encoding))
+			end
+		end
+		if #items == 0 then
 			goto_class_by_fqcn(fqcn)
+			return
+		end
+		-- Keep the normal quickfix selection when more than one definition is available.
+		vim.fn.setqflist({}, " ", { title = "Definition", items = items })
+		if #items == 1 then
+			-- Preserve the source location so <C-t> returns to the requesting cursor.
+			vim.fn.settagstack(win, {
+				items = { { tagname = tagname, from = from } },
+			}, "t")
+			vim.cmd.cfirst()
+		else
+			vim.cmd("botright copen")
 		end
 	end)
 end

@@ -59,9 +59,8 @@
 	prompt = false
 
 [difftool "kitty"]
-	# Quoted: git runs this through sh, so an unquoted path containing a space
-	# would be split into two arguments.
-	cmd = kitten diff "$LOCAL" "$REMOTE"
+	# Escape the shell quotes through Git config so each path stays one argument.
+	cmd = kitten diff \"$LOCAL\" \"$REMOTE\"
 
 [pull]
 	# Replay local commits on top of upstream instead of recording a merge

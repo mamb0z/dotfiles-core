@@ -32,14 +32,17 @@ end
 
 function M.close()
 	session_open = false
+	-- A workspace reset may reach this module before dap-ui has ever opened.
+	local dapui = package.loaded.dapui
+	if dapui then
+		dapui.close()
+	end
 	if not debug_tab_is_open() then
 		debug_tab = nil
 		return_tab = nil
-		require("dapui").close()
 		return
 	end
 
-	require("dapui").close()
 	local tab_number = vim.api.nvim_tabpage_get_number(debug_tab)
 	vim.cmd(tab_number .. "tabclose")
 	debug_tab = nil

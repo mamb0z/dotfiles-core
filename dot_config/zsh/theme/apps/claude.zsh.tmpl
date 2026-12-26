@@ -29,17 +29,5 @@ local claude_content="{
   }
 }"
 
-if [[ -f "$claude_theme_file" ]] && [[ "$(< "$claude_theme_file")" == "$claude_content" ]]; then
-  return 0
-fi
-
-mkdir -p "$claude_theme_dir" || return 1
-local claude_temp="${claude_theme_file}.tmp.$$"
-if ! print -r -- "$claude_content" > "$claude_temp" || ! mv -f "$claude_temp" "$claude_theme_file"; then
-  rm -f "$claude_temp"
-  return 1
-fi
-
-# Claude owns the persisted `custom:dotfiles` selection; this adapter only
-# rewrites the color file, so it cannot race Claude's settings writer.
-return 0
+# Claude owns the selection in settings. Update only the palette it reads.
+_theme_matches "$claude_theme_file" "$claude_content" || _theme_write "$claude_theme_file" "$claude_content" config

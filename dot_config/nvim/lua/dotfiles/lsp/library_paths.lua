@@ -2,10 +2,12 @@
 -- should not behave like editable project source.
 local M = {}
 
-M.autocmd_patterns = {
-	"*/node_modules/*",
-	"*/site-packages/*",
-	"*/vendor/*",
+-- Only these dependency directories are shared by display and read-only policy.
+M.common_directories = { "node_modules", "site-packages", "vendor" }
+M.autocmd_patterns = vim.tbl_map(function(name)
+	return "*/" .. name .. "/*"
+end, M.common_directories)
+vim.list_extend(M.autocmd_patterns, {
 	"*/homebrew/Cellar/*",
 	"*/mise/installs/*",
 	"*/nvim/mason/*",
@@ -15,7 +17,7 @@ M.autocmd_patterns = {
 	-- Crate sources reached via go-to-definition are shared Cargo cache, not project code.
 	vim.fn.expand("~") .. "/.cargo/registry/*",
 	vim.fn.expand("~") .. "/.cargo/git/checkouts/*",
-}
+})
 
 local path_patterns = vim.tbl_map(vim.fn.glob2regpat, M.autocmd_patterns)
 

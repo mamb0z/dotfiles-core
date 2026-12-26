@@ -3,54 +3,12 @@
 -- Built in Lua so the dashboard needs no figlet.
 local M = {}
 
--- 3x5 pixel glyphs, drawn two pixel rows per line with half blocks, so each
--- letter costs 4 columns and 3 lines. Small enough that a repo name fits the
--- dashboard pane, where the 6-line NEOVIM banner would not.
-local GLYPHS = {
-	A = { ".#.", "#.#", "###", "#.#", "#.#" },
-	B = { "##.", "#.#", "##.", "#.#", "##." },
-	C = { ".##", "#..", "#..", "#..", ".##" },
-	D = { "##.", "#.#", "#.#", "#.#", "##." },
-	E = { "###", "#..", "##.", "#..", "###" },
-	F = { "###", "#..", "##.", "#..", "#.." },
-	G = { ".##", "#..", "#.#", "#.#", ".##" },
-	H = { "#.#", "#.#", "###", "#.#", "#.#" },
-	I = { "###", ".#.", ".#.", ".#.", "###" },
-	J = { "..#", "..#", "..#", "#.#", ".#." },
-	K = { "#.#", "#.#", "##.", "#.#", "#.#" },
-	L = { "#..", "#..", "#..", "#..", "###" },
-	M = { "#.#", "###", "###", "#.#", "#.#" },
-	N = { "##.", "#.#", "#.#", "#.#", "#.#" },
-	O = { ".#.", "#.#", "#.#", "#.#", ".#." },
-	P = { "##.", "#.#", "##.", "#..", "#.." },
-	Q = { ".#.", "#.#", "#.#", "##.", ".##" },
-	R = { "##.", "#.#", "##.", "#.#", "#.#" },
-	S = { ".##", "#..", ".#.", "..#", "##." },
-	T = { "###", ".#.", ".#.", ".#.", ".#." },
-	U = { "#.#", "#.#", "#.#", "#.#", "###" },
-	V = { "#.#", "#.#", "#.#", "#.#", ".#." },
-	W = { "#.#", "#.#", "###", "###", "#.#" },
-	X = { "#.#", "#.#", ".#.", "#.#", "#.#" },
-	Y = { "#.#", "#.#", ".#.", ".#.", ".#." },
-	Z = { "###", "..#", ".#.", "#..", "###" },
-	["0"] = { "###", "#.#", "#.#", "#.#", "###" },
-	["1"] = { ".#.", "##.", ".#.", ".#.", "###" },
-	["2"] = { "##.", "..#", ".#.", "#..", "###" },
-	["3"] = { "##.", "..#", ".#.", "..#", "##." },
-	["4"] = { "#.#", "#.#", "###", "..#", "..#" },
-	["5"] = { "###", "#..", "##.", "..#", "##." },
-	["6"] = { ".##", "#..", "###", "#.#", "###" },
-	["7"] = { "###", "..#", ".#.", ".#.", ".#." },
-	["8"] = { "###", "#.#", "###", "#.#", "###" },
-	["9"] = { "###", "#.#", "###", "..#", "##." },
-	["-"] = { "...", "...", "###", "...", "..." },
-	["_"] = { "...", "...", "...", "...", "###" },
-	["."] = { "...", "...", "...", "...", ".#." },
-	[" "] = { "...", "...", "...", "...", "..." },
-	["?"] = { "##.", "..#", ".#.", "...", ".#." },
+-- Finished NVIM rows have three highlighted columns per letter.
+local title = {
+	"█▀▄█ █▀█▀█▄█",
+	"█ ██ █ █ █▀█",
+	"▀ ▀ ▀ ▀▀▀▀ ▀",
 }
-
-local HALF = { ["##"] = "█", ["#."] = "▀", [".#"] = "▄", [".."] = " " }
 
 local function blend(fg, bg, alpha)
 	local function channel(shift)
@@ -178,23 +136,15 @@ end
 
 --- Block letters as dashboard text chunks, one chunk per glyph column per
 --- line so the gradient (and the shimmer band) moves smoothly across cells.
-local function banner(text)
-	text = text:upper()
-	local hls = gradient(#text * 3)
+local function banner()
+	local hls = gradient(vim.fn.strchars(title[1]))
 	local chunks = {}
-	for line = 1, 3 do
-		local index = 0
-		for char in text:gmatch(".") do
-			index = index + 1
-			local glyph = GLYPHS[char] or GLYPHS["?"]
-			local top, bottom = glyph[line * 2 - 1], glyph[line * 2] or "..."
-			for col = 1, 3 do
-				local cell = HALF[top:sub(col, col) .. bottom:sub(col, col)]
-				local prefix = (index == 1 and line > 1 and col == 1) and "\n" or ""
-				-- The gap after each letter rides on its last column.
-				local suffix = col == 3 and " " or ""
-				table.insert(chunks, { prefix .. cell .. suffix, hl = hls[(index - 1) * 3 + col] })
-			end
+	for line, row in ipairs(title) do
+		for col, cell in ipairs(vim.fn.split(row, "\\zs")) do
+			local prefix = line > 1 and col == 1 and "\n" or ""
+			-- The gap after each glyph takes its final column's highlight.
+			local suffix = col % 3 == 0 and " " or ""
+			table.insert(chunks, { prefix .. cell .. suffix, hl = hls[col] })
 		end
 	end
 	return chunks
@@ -234,7 +184,7 @@ end
 
 -- Always the same title: projects open directly, so none is ever shown here.
 function M.header()
-	local text = banner("nvim")
+	local text = banner()
 	-- Each render rebuilt the gradient groups, so (re)start the sweep over them.
 	start_shimmer()
 

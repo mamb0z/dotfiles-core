@@ -4,24 +4,6 @@ local palette = require("dotfiles.theme.palette")
 local current
 
 local palette_keys = {
-	bg = true,
-	fg = true,
-	black = true,
-	red = true,
-	green = true,
-	yellow = true,
-	blue = true,
-	magenta = true,
-	cyan = true,
-	white = true,
-	bright_black = true,
-	bright_red = true,
-	bright_green = true,
-	bright_yellow = true,
-	bright_blue = true,
-	bright_magenta = true,
-	bright_cyan = true,
-	bright_white = true,
 	prompt_dir = true,
 	prompt_branch = true,
 	prompt_unstaged = true,
@@ -35,6 +17,11 @@ local palette_keys = {
 	ui_active = true,
 	ui_inactive = true,
 }
+
+-- Keep the legacy aliases above alongside every supported terminal color.
+for name in pairs(palette.defaults) do
+	palette_keys[name] = true
+end
 
 local function expand(path)
 	return vim.fn.expand(path)
@@ -164,23 +151,17 @@ function M.resolve()
 	local parsed = theme_name and parse_theme(theme_name) or nil
 
 	if parsed then
-		return palette.resolve({
-			name = parsed.name,
-			mode = parsed.mode or vim.env._DOTFILES_THEME_MODE,
-			colorscheme = parsed.colorscheme or "dotfiles-gogh",
-			lualine = parsed.lualine or "dotfiles-gogh",
-			background = parsed.background,
-			palette = parsed.palette,
-		})
+		-- The resolver supplies renderer defaults for both file and environment selections.
+		parsed.mode = parsed.mode or vim.env._DOTFILES_THEME_MODE
+		return palette.resolve(parsed)
 	end
 
 	return palette.resolve({
 		name = vim.env._DOTFILES_THEME_NAME,
 		mode = vim.env._DOTFILES_THEME_MODE,
-		colorscheme = vim.env._DOTFILES_NVIM_COLORSCHEME or "dotfiles-gogh",
-		lualine = vim.env._DOTFILES_NVIM_LUALINE or "dotfiles-gogh",
+		colorscheme = vim.env._DOTFILES_NVIM_COLORSCHEME,
+		lualine = vim.env._DOTFILES_NVIM_LUALINE,
 		background = vim.env._DOTFILES_NVIM_BACKGROUND,
-		palette = nil,
 	})
 end
 

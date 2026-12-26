@@ -5,9 +5,6 @@ local library_paths = require("dotfiles.lsp.library_paths")
 local path_util = require("project-manager.util.path")
 local project_root = require("project-manager.root")
 
-local active_roots = {}
-local active_paths = {}
-local session_open = {}
 -- Mouse reporting is global. Restore the previous setting after the last tree closes.
 local saved_mousemove
 
@@ -63,11 +60,8 @@ local function target_for_buffer(bufnr)
 	return path, root
 end
 
-local function explorer(tabpage)
-	if tabpage ~= vim.api.nvim_get_current_tabpage() then
-		return nil
-	end
-
+-- Snacks looks in the current tab unless explicitly asked for all pickers.
+local function explorer()
 	return Snacks.picker.get({ source = "explorer" })[1]
 end
 
@@ -91,7 +85,7 @@ function M.session_state(tabs)
 	for index, tabpage in ipairs(tabs) do
 		tab_indexes[tabpage] = index
 		states[index] = {
-			open = session_open[tabpage] == true,
+			open = (vim.t[tabpage].dotfiles_explorer or {}).open == true,
 		}
 	end
 
@@ -109,15 +103,13 @@ function M.session_state(tabs)
 	return states
 end
 
-function M.show(on_show)
+local function show(current, on_show)
 	local tabpage = vim.api.nvim_get_current_tabpage()
 	local path, root = target_for_buffer(vim.api.nvim_get_current_buf())
-	root = root or active_roots[tabpage] or path_util.cwd()
-	active_roots[tabpage] = root
-	active_paths[tabpage] = path
-	session_open[tabpage] = true
+	-- Tab variables disappear with the tab and retain intent if exit closes the picker first.
+	root = root or (vim.t[tabpage].dotfiles_explorer or {}).root or path_util.cwd()
+	vim.t[tabpage].dotfiles_explorer = { root = root, path = path, open = true }
 
-	local current = explorer(tabpage)
 	if current then
 		reveal(current, path, root)
 		if on_show then
@@ -143,11 +135,20 @@ function M.show(on_show)
 				saved_mousemove = nil
 			end
 			-- Shutdown is not a user request to forget that this tab had an Explorer.
-			if vim.v.exiting == vim.NIL then
-				session_open[tabpage] = false
+			if vim.v.exiting == vim.NIL and vim.api.nvim_tabpage_is_valid(tabpage) then
+				local state = vim.t[tabpage].dotfiles_explorer or {}
+				state.open = false
+				vim.t[tabpage].dotfiles_explorer = state
 			end
 		end,
 		on_show = function(picker)
+			-- A restore may advance after the owner tab has already closed.
+			if not vim.api.nvim_tabpage_is_valid(tabpage) then
+				if on_show then
+					on_show()
+				end
+				return
+			end
 			-- Listen for hover only while a sidebar is open.
 			if saved_mousemove == nil then
 				saved_mousemove = vim.o.mousemoveevent
@@ -164,31 +165,31 @@ function M.show(on_show)
 	})
 end
 
--- Reopening through show preserves the same root tracking and focus behavior as a manual toggle.
-function M.restore(state, on_restored)
-	if state and state.open then
-		M.show(on_restored)
-	elseif on_restored then
-		on_restored()
-	end
+function M.show(on_show)
+	show(explorer(), on_show)
 end
 
-function M.close()
-	local tabpage = vim.api.nvim_get_current_tabpage()
-	local current = explorer(tabpage)
-	session_open[tabpage] = false
+local function close(current)
+	local state = vim.t.dotfiles_explorer or {}
+	state.open = false
+	vim.t.dotfiles_explorer = state
 	if current then
 		current:close()
 	end
 end
 
-function M.toggle()
-	if explorer(vim.api.nvim_get_current_tabpage()) then
-		M.close()
-		return
-	end
+function M.close()
+	close(explorer())
+end
 
-	M.show()
+function M.toggle()
+	-- Use the picker found in this tab for either side of the toggle.
+	local current = explorer()
+	if current then
+		close(current)
+	else
+		show(nil)
+	end
 end
 
 function M.close_all()
@@ -211,7 +212,7 @@ vim.api.nvim_create_autocmd("BufEnter", {
 				return
 			end
 
-			local current = explorer(tabpage)
+			local current = explorer()
 			if not current then
 				return
 			end
@@ -220,12 +221,13 @@ vim.api.nvim_create_autocmd("BufEnter", {
 			if not path or not root then
 				return
 			end
-			if active_roots[tabpage] == root and active_paths[tabpage] == path then
+			local state = vim.t[tabpage].dotfiles_explorer or {}
+			if state.root == root and state.path == path then
 				return
 			end
 
-			active_roots[tabpage] = root
-			active_paths[tabpage] = path
+			state.root, state.path = root, path
+			vim.t[tabpage].dotfiles_explorer = state
 			reveal(current, path, root)
 		end)
 	end,

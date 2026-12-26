@@ -1,11 +1,7 @@
 -- merge LSP and AI candidates into one completion UI with deliberate keys.
 
--- At most one AI source, chosen by vim.g.ai_completion in init.lua. Preview
--- windows and the "off" backend never load either provider's Blink module.
--- Only known backends contribute a source; "off" must never fall back to Minuet.
-local ai_source = not vim.g.nvim_preview
-	and (vim.g.ai_completion == "copilot" or vim.g.ai_completion == "minuet")
-	and vim.g.ai_completion
+-- Startup selected the provider before lazy built the specs.
+local ai_source = vim.g.ai_completion
 local default_sources = { "lsp", "snippets" }
 if ai_source then
 	table.insert(default_sources, 2, ai_source)

@@ -13,23 +13,12 @@
 local delta_config="{{ .chezmoi.homeDir }}/.config/delta/themes.gitconfig"
 local delta_light="false"
 [[ "$_DOTFILES_THEME_MODE" == "light" ]] && delta_light="true"
-local resolved_delta_theme="$bat_theme"
-
-# Generated Gogh themes set `bat_theme=ansi`; delta renders through bat and
-# therefore inherits the exact terminal palette. Only older files fall back.
-if [[ -z "$resolved_delta_theme" ]]; then
-  if [[ "$_DOTFILES_THEME_MODE" == "light" ]]; then
-    resolved_delta_theme="OneHalfLight"
-  else
-    resolved_delta_theme="TwoDark"
-  fi
-fi
 
 # `light` still selects the defaults for anything left unset below. This file is
 # included after the [delta] block in ~/.gitconfig, so these values win while
 # navigate/side-by-side/line-numbers stay where they are declared.
 local delta_content="[delta]
-	syntax-theme = $resolved_delta_theme
+	syntax-theme = $bat_theme
 	light = $delta_light
 
 	minus-style = normal \"$theme_ui_diff_minus\"
@@ -62,10 +51,5 @@ local delta_content="[delta]
 	grep-file-style = \"$theme_ui_magenta\"
 	grep-line-number-style = \"$theme_ui_diff_gutter\""
 
-mkdir -p "$(dirname "$delta_config")"
-if [[ ! -f "$delta_config" ]] || [[ "$(< "$delta_config")" != "$delta_content" ]]; then
-  print -r -- "$delta_content" > "$delta_config" || return 1
-fi
-
-# An unchanged generated file is a successful application.
-return 0
+# Replace changed pager settings atomically so git always reads a complete file.
+_theme_matches "$delta_config" "$delta_content" || _theme_write "$delta_config" "$delta_content" config

@@ -62,24 +62,17 @@ color13 $bright_magenta
 color14 $bright_cyan
 color15 $bright_white"
 
-if [[ "$apply_reason" != "command" && -f "$current_theme_file" && -f "$state_file" \
-  && "$(< "$current_theme_file")" == "$kitty_content" \
-  && "$(< "$state_file")" == "$expected_state" ]]; then
-  return 0
-fi
-
-mkdir -p "$kitty_config_dir" "$state_dir"
-
-if [[ ! -f "$current_theme_file" ]] || [[ "$(< "$current_theme_file")" != "$kitty_content" ]]; then
-  local temp_theme_file="${current_theme_file}.tmp.$$"
-  if ! print -r -- "$kitty_content" > "$temp_theme_file" || ! mv -f "$temp_theme_file" "$current_theme_file"; then
-    rm -f "$temp_theme_file"
-    [[ "$apply_reason" == "command" ]] && warn_log "theme" "Failed to save Gogh palette for Kitty"
-    return 1
+# Explicit switches still reload Kitty when the file already matches.
+if _theme_matches "$current_theme_file" "$kitty_content"; then
+  if [[ "$apply_reason" != command && -f "$state_file" && "$(< "$state_file")" == "$expected_state" ]]; then
+    return 0
   fi
+elif ! _theme_write "$current_theme_file" "$kitty_content" config; then
+  [[ "$apply_reason" == command ]] && warn_log "theme" "Failed to save Gogh palette for Kitty"
+  return 1
 fi
 
-mkdir -p "$state_dir"
+mkdir -p "$state_dir" || return 1
 
 # Persisting current-theme.conf covers new windows: kitty.conf includes
 # themes.conf, which includes this file. SIGUSR1 makes every running instance

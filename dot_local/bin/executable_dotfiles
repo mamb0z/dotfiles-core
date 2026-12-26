@@ -19,6 +19,8 @@ fi
 CORE_SOURCE=${DOTFILES_CORE_SOURCE:-$DEFAULT_CORE_SOURCE}
 OVERLAY_SOURCE=${DOTFILES_OVERLAY_SOURCE:-$DATA_HOME/chezmoi}
 PROFILE=${DOTFILES_PROFILE:-auto}
+# Doctor and exec should see the same store as pass.
+PASS_STORE=${PASSWORD_STORE_DIR:-"$HOME/.password-store"}
 VERBOSE=0
 SKIP_PACKAGES=0
 SKIP_AUR=0
@@ -101,24 +103,13 @@ parse_common_option() {
   shift
   COMMON_OPTION_SHIFT=0
   common_spelling=$1
-  case "$common_spelling" in
-    --profile | --profile=*)
-      common_name=profile
-      common_option=profile
-      ;;
-    --core-source | --core-source=*)
-      common_name=sources
-      common_option=core-source
-      ;;
-    --overlay-source | --overlay-source=*)
-      common_name=sources
-      common_option=overlay-source
-      ;;
-    --skip | --skip=*)
-      common_name=skip
-      common_option=skip
-      ;;
+  # Keep the full spelling for value extraction, including equals signs inside paths.
+  common_option=${common_spelling%%=*}
+  case "$common_option" in
+    --profile | --skip) common_name=${common_option#--} ;;
+    --core-source | --overlay-source) common_name=sources ;;
     -v | --verbose)
+      [ "$common_spelling" = "$common_option" ] || return 1
       common_option_enabled "$common_allowed" verbose || return 1
       VERBOSE=1
       COMMON_OPTION_SHIFT=1
@@ -140,11 +131,22 @@ parse_common_option() {
       ;;
   esac
   case "$common_option" in
-    profile) PROFILE=$common_value ;;
-    core-source) CORE_SOURCE=$common_value ;;
-    overlay-source) OVERLAY_SOURCE=$common_value ;;
-    skip) enable_skips "$common_value" ;;
+    --profile) PROFILE=$common_value ;;
+    --core-source) CORE_SOURCE=$common_value ;;
+    --overlay-source) OVERLAY_SOURCE=$common_value ;;
+    --skip) enable_skips "$common_value" ;;
   esac
+}
+
+# Strict commands reject the first unconsumed argument under their own name.
+parse_strict_options() {
+  strict_command=$1
+  strict_groups=$2
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    parse_common_option "$strict_groups" "$@" || die "unknown $strict_command option: $1"
+    shift "$COMMON_OPTION_SHIFT"
+  done
 }
 
 enable_skips() {
@@ -371,6 +373,11 @@ run_chezmoi_source() {
   chezmoi_action=$1
   chezmoi_source=$2
   shift 2
+  # Prepend controller flags so the user's remaining arguments stay together.
+  [ "$VERBOSE" -eq 0 ] || set -- --verbose "$@"
+  if [ "$chezmoi_action" = diff ]; then
+    set -- --refresh-externals=never --skip-secrets --no-pager --use-builtin-diff "$@"
+  fi
   CHEZMOI_BOOTSTRAP_MODE=1 chezmoi "$chezmoi_action" --source="$chezmoi_source" "$@"
 }
 
@@ -379,11 +386,7 @@ apply_source() {
   apply_path=$2
   shift 2
   info "Applying $apply_label from $apply_path"
-  if [ "$VERBOSE" -eq 1 ]; then
-    run_chezmoi_source apply "$apply_path" --verbose "$@"
-  else
-    run_chezmoi_source apply "$apply_path" "$@"
-  fi
+  run_chezmoi_source apply "$apply_path" "$@"
 }
 
 print_apply_plan() {
@@ -421,32 +424,10 @@ plan_source() {
   plan_path=$2
   shift 2
   info "Destination diff for $plan_label"
-  if [ "$VERBOSE" -eq 1 ]; then
-    run_chezmoi_source diff "$plan_path" \
-      --refresh-externals=never --skip-secrets --no-pager --use-builtin-diff --verbose "$@"
-  else
-    run_chezmoi_source diff "$plan_path" \
-      --refresh-externals=never --skip-secrets --no-pager --use-builtin-diff "$@"
-  fi
+  run_chezmoi_source diff "$plan_path" "$@"
 }
 
-command_plan() {
-  while [ "$#" -gt 0 ]; do
-    if parse_common_option "profile sources skip verbose" "$@"; then
-      shift "$COMMON_OPTION_SHIFT"
-      continue
-    fi
-    case "$1" in
-      --)
-        shift
-        break
-        ;;
-      *) break ;;
-    esac
-  done
-
-  import_skip_environment
-  resolve_profile
+run_plan() {
   print_apply_plan
   if ! validate_sources; then
     say
@@ -463,8 +444,9 @@ command_plan() {
   for_active_source plan_source "$@"
 }
 
-command_apply() {
-  apply_dry_run=0
+command_plan_or_apply() {
+  action=$command_name
+  # Only apply consumes dry-run. Both commands pass the first target and its tail through.
   while [ "$#" -gt 0 ]; do
     if parse_common_option "profile sources skip verbose" "$@"; then
       shift "$COMMON_OPTION_SHIFT"
@@ -472,7 +454,8 @@ command_apply() {
     fi
     case "$1" in
       -n | --dry-run)
-        apply_dry_run=1
+        [ "$command_name" = apply ] || break
+        action=plan
         shift
         ;;
       --)
@@ -483,25 +466,21 @@ command_apply() {
     esac
   done
 
-  if [ "$apply_dry_run" -eq 1 ]; then
-    # Preserve option boundaries so dry-run accepts the same paths with spaces as apply.
-    if [ "$VERBOSE" -eq 1 ]; then
-      command_plan --profile "$PROFILE" --core-source "$CORE_SOURCE" \
-        --overlay-source "$OVERLAY_SOURCE" --verbose -- "$@"
-    else
-      command_plan --profile "$PROFILE" --core-source "$CORE_SOURCE" \
-        --overlay-source "$OVERLAY_SOURCE" -- "$@"
-    fi
-    return
-  fi
-
-  reject_root
+  [ "$action" != apply ] || reject_root
   import_skip_environment
   resolve_profile
+  if [ "$action" = plan ]; then
+    run_plan "$@"
+    return
+  fi
   validate_sources || die "required source checkout is missing"
   export_skip_environment
   prepare_prerequisites
+  apply_prepared "$@"
+}
 
+# Init has already prepared the host before cloning the two sources.
+apply_prepared() {
   if ! apply_source core "$CORE_SOURCE" "$@"; then
     warn "apply stopped: portable core failed; the overlay was not run"
     return 1
@@ -538,10 +517,7 @@ pull_source() {
 
 command_pull() {
   reject_root
-  while [ "$#" -gt 0 ]; do
-    parse_common_option "profile sources" "$@" || die "unknown pull option: $1"
-    shift "$COMMON_OPTION_SHIFT"
-  done
+  parse_strict_options pull "profile sources" "$@"
 
   resolve_profile
   validate_sources || die "cannot pull missing sources"
@@ -561,10 +537,7 @@ command_init() {
     *) die "init supports personal-mac or riced-linux" ;;
   esac
 
-  while [ "$#" -gt 0 ]; do
-    parse_common_option "sources skip" "$@" || die "unknown init option: $1"
-    shift "$COMMON_OPTION_SHIFT"
-  done
+  parse_strict_options init "sources skip" "$@"
 
   import_skip_environment
   resolve_profile
@@ -575,7 +548,9 @@ command_init() {
     personal-mac) git_clone_source "$PROFILE overlay" "$MAC_REMOTE" "$OVERLAY_SOURCE" ;;
     riced-linux) git_clone_source "$PROFILE overlay" "$LINUX_REMOTE" "$OVERLAY_SOURCE" ;;
   esac
-  command_apply --profile "$PROFILE" --core-source "$CORE_SOURCE" --overlay-source "$OVERLAY_SOURCE"
+  validate_sources || die "required source checkout is missing"
+  export_skip_environment
+  apply_prepared
 }
 
 # `apply` installs exactly what the sources pin; `upgrade` is the one command
@@ -986,10 +961,7 @@ doctor_linux_desktop() {
 }
 
 command_doctor() {
-  while [ "$#" -gt 0 ]; do
-    parse_common_option "profile sources" "$@" || die "unknown doctor option: $1"
-    shift "$COMMON_OPTION_SHIFT"
-  done
+  parse_strict_options doctor "profile sources" "$@"
 
   resolve_profile
   DOCTOR_ERRORS=0
@@ -1029,7 +1001,7 @@ command_doctor() {
     *:"$HOME/.local/bin":*) doctor_report ok "$HOME/.local/bin is on PATH" ;;
     *) doctor_report warning "$HOME/.local/bin is not on PATH in this process" ;;
   esac
-  if command -v pass >/dev/null 2>&1 && [ -d "$HOME/.password-store" ]; then
+  if command -v pass >/dev/null 2>&1 && [ -d "$PASS_STORE" ]; then
     doctor_report ok "pass store is available for scoped secret execution"
   else
     doctor_report warning "pass store is unavailable; dotfiles exec --secrets will not work"
@@ -1109,10 +1081,7 @@ verify_repository() {
 }
 
 command_verify() {
-  while [ "$#" -gt 0 ]; do
-    parse_common_option "profile sources" "$@" || die "unknown verify option: $1"
-    shift "$COMMON_OPTION_SHIFT"
-  done
+  parse_strict_options verify "profile sources" "$@"
 
   resolve_profile
   validate_sources || die "cannot verify missing sources"
@@ -1187,10 +1156,12 @@ verify_declared_invariants() {
 
 pass_first_line() {
   secret_path=$1
-  # Capture before trimming: in a pipeline the status was sed's, so a pass or
-  # GPG failure surfaced only as "is empty" with its own error discarded.
-  secret_output=$(pass show "$secret_path") || return 1
-  printf '%s\n' "$secret_output" | sed -n '1p'
+  # Keep pass diagnostics on stderr and expose only the first line to the child.
+  secret_output=$(pass show "$secret_path") || die "could not read $secret_path"
+  secret_value=${secret_output%%'
+'*}
+  [ -n "$secret_value" ] || die "$secret_path is empty"
+  printf '%s\n' "$secret_value"
 }
 
 command_exec() {
@@ -1212,21 +1183,17 @@ command_exec() {
   [ -n "$secret_group" ] || die "exec requires --secrets ai or --secrets aws"
   [ "$#" -gt 0 ] || die "exec requires a command after --"
   command -v pass >/dev/null 2>&1 || die "pass is required for scoped secret execution"
-  [ -d "$HOME/.password-store" ] || die "password store not found at ~/.password-store"
+  [ -d "$PASS_STORE" ] || die "password store not found at $PASS_STORE"
 
   case "$secret_group" in
     ai)
-      gemini_key=$(pass_first_line api/ai/gemini) || die "could not read api/ai/gemini"
-      openrouter_key=$(pass_first_line api/ai/openrouter) || die "could not read api/ai/openrouter"
-      [ -n "$gemini_key" ] || die "api/ai/gemini is empty"
-      [ -n "$openrouter_key" ] || die "api/ai/openrouter is empty"
+      gemini_key=$(pass_first_line api/ai/gemini) || return 1
+      openrouter_key=$(pass_first_line api/ai/openrouter) || return 1
       exec env GEMINI_API_KEY="$gemini_key" OPENROUTER_API_KEY="$openrouter_key" "$@"
       ;;
     aws)
-      aws_secret=$(pass_first_line aws/secret_key) || die "could not read aws/secret_key"
-      aws_access=$(pass_first_line aws/access_key) || die "could not read aws/access_key"
-      [ -n "$aws_secret" ] || die "aws/secret_key is empty"
-      [ -n "$aws_access" ] || die "aws/access_key is empty"
+      aws_secret=$(pass_first_line aws/secret_key) || return 1
+      aws_access=$(pass_first_line aws/access_key) || return 1
       exec env AWS_SECRET_ACCESS_KEY="$aws_secret" AWS_ACCESS_KEY_ID="$aws_access" "$@"
       ;;
     *) die "unknown secret group: $secret_group" ;;
@@ -1244,8 +1211,7 @@ main() {
     init) command_init "$@" ;;
     pull) command_pull "$@" ;;
     doctor) command_doctor "$@" ;;
-    plan) command_plan "$@" ;;
-    apply) command_apply "$@" ;;
+    plan | apply) command_plan_or_apply "$@" ;;
     upgrade) command_upgrade "$@" ;;
     verify) command_verify "$@" ;;
     exec) command_exec "$@" ;;

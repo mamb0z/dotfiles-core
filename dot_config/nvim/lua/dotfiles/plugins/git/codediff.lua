@@ -80,17 +80,15 @@ return {
 					mode == "explorer" and "DiffWhole" or mode == "history" and "File History" or "d " .. filename
 				)
 				if mode == "explorer" then
-					for _, other in ipairs(vim.api.nvim_list_tabpages()) do
-						if other ~= tab and vim.t[other].codediff_mode == "explorer" then
-							-- Defer cleanup until CodeDiff has finished registering the new session.
-							vim.schedule(function()
-								if vim.api.nvim_tabpage_is_valid(other) and vim.api.nvim_tabpage_is_valid(tab) then
-									require("codediff.ui.lifecycle").close(tab)
-									vim.api.nvim_set_current_tabpage(other)
-								end
-							end)
-							break
-						end
+					local other = require("dotfiles.ui.codediff").find_review(tab)
+					if other then
+						-- Let CodeDiff register the new session before closing its duplicate.
+						vim.schedule(function()
+							if vim.api.nvim_tabpage_is_valid(other) and vim.api.nvim_tabpage_is_valid(tab) then
+								require("codediff.ui.lifecycle").close(tab)
+								vim.api.nvim_set_current_tabpage(other)
+							end
+						end)
 					end
 				end
 			end,

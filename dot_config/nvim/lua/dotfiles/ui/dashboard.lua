@@ -44,11 +44,17 @@ function M.show()
 	})
 end
 
-local function dashboard_bufs()
-	-- Terminal sections carry the dashboard filetype too; skip them.
-	return vim.tbl_filter(function(buf)
-		return vim.bo[buf].filetype == "snacks_dashboard" and vim.bo[buf].buftype ~= "terminal"
-	end, vim.api.nvim_list_bufs())
+-- Terminal sections share the dashboard filetype but never own its action keys.
+local function each_action(callback)
+	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+		if vim.bo[buf].filetype == "snacks_dashboard" and vim.bo[buf].buftype ~= "terminal" then
+			for _, map in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
+				if map.desc == "Dashboard action" then
+					callback(buf, map)
+				end
+			end
+		end
+	end
 end
 
 local group = vim.api.nvim_create_augroup("dotfiles_dashboard_keys", { clear = true })
@@ -58,13 +64,9 @@ vim.api.nvim_create_autocmd("User", {
 	group = group,
 	pattern = "SnacksDashboardUpdatePre",
 	callback = function()
-		for _, buf in ipairs(dashboard_bufs()) do
-			for _, map in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
-				if map.desc == "Dashboard action" then
-					pcall(vim.keymap.del, "n", map.lhs, { buffer = buf })
-				end
-			end
-		end
+		each_action(function(buf, map)
+			pcall(vim.keymap.del, "n", map.lhs, { buffer = buf })
+		end)
 	end,
 })
 vim.api.nvim_create_autocmd("User", {
@@ -74,13 +76,11 @@ vim.api.nvim_create_autocmd("User", {
 		-- Snacks maps autokeys (1-9, 0, a...) without nowait, and comfy-line-numbers'
 		-- global 1j/11k/... maps make `1` wait out timeoutlen before opening a file.
 		-- Autokeys are single characters at this list size, so nowait is safe.
-		for _, buf in ipairs(dashboard_bufs()) do
-			for _, map in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
-				if map.desc == "Dashboard action" and map.nowait == 0 and map.callback then
-					vim.keymap.set("n", map.lhs, map.callback, { buffer = buf, nowait = true, desc = map.desc })
-				end
+		each_action(function(buf, map)
+			if map.nowait == 0 and map.callback then
+				vim.keymap.set("n", map.lhs, map.callback, { buffer = buf, nowait = true, desc = map.desc })
 			end
-		end
+		end)
 	end,
 })
 
@@ -92,8 +92,11 @@ end
 local function pick_project()
 	local items = {}
 	for _, project in ipairs(projects()) do
+		-- Search and render the same label while launching with the absolute root.
+		local display = vim.fn.fnamemodify(project.root, ":~")
 		table.insert(items, {
-			text = project.name .. " " .. vim.fn.fnamemodify(project.root, ":~"),
+			text = project.name .. " " .. display,
+			display = display,
 			name = project.name,
 			root = project.root,
 		})
@@ -103,7 +106,7 @@ local function pick_project()
 		items = items,
 		layout = { preset = "select" },
 		format = function(item)
-			return { { item.name .. "  " }, { vim.fn.fnamemodify(item.root, ":~"), "Comment" } }
+			return { { item.name .. "  " }, { item.display, "Comment" } }
 		end,
 		-- Scheduled so the picker is fully closed before the session replaces the layout.
 		confirm = function(picker, item)

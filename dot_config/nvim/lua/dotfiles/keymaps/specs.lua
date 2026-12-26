@@ -8,6 +8,19 @@
 -- Bindings that are always live are in keymaps/init.lua.
 local M = {}
 
+-- Resolve plugins and the active project only when the user presses a key.
+local function plugin_action(module, method)
+	return function()
+		require(module)[method]()
+	end
+end
+
+local function git_picker(name)
+	return function()
+		Snacks.picker[name]({ cwd = require("project-manager.root").current() })
+	end
+end
+
 M.snacks = {
 	{
 		"<leader>z",
@@ -39,68 +52,40 @@ M.snacks = {
 	},
 	{
 		"<leader>gf",
-		function()
-			Snacks.picker.git_status({ cwd = require("project-manager.root").current() })
-		end,
+		git_picker("git_status"),
 		desc = "Git changed files",
 	},
 	{
 		"<leader>gp",
-		function()
-			Snacks.picker.gh_pr({ cwd = require("project-manager.root").current() })
-		end,
+		git_picker("gh_pr"),
 		desc = "GitHub pull requests",
 	},
 	{
 		"<leader>gi",
-		function()
-			Snacks.picker.gh_issue({ cwd = require("project-manager.root").current() })
-		end,
+		git_picker("gh_issue"),
 		desc = "GitHub issues",
 	},
 }
 
 function M.harpoon()
+	-- Project changes can select a different list between two keypresses.
+	local function mark(method)
+		return function()
+			local list = require("harpoon"):list()
+			list[method](list)
+		end
+	end
+	local function menu()
+		local harpoon = require("harpoon")
+		harpoon.ui:toggle_quick_menu(harpoon:list())
+	end
 	local keys = {
-		{
-			-- Keep the Marks prefix free so adding a file never waits for a longer mapping.
-			"<leader>ma",
-			function()
-				require("harpoon"):list():add()
-			end,
-			desc = "Marks: Add current file",
-		},
-		{
-			"<leader>mm",
-			function()
-				local harpoon = require("harpoon")
-				harpoon.ui:toggle_quick_menu(harpoon:list())
-			end,
-			desc = "Marks: Open Harpoon menu",
-		},
-		{
-			"<leader>mp",
-			function()
-				require("harpoon"):list():prev()
-			end,
-			desc = "Marks: Previous file",
-		},
-		{
-			"<leader>mn",
-			function()
-				require("harpoon"):list():next()
-			end,
-			desc = "Marks: Next file",
-		},
-		{
-			"<leader><leader>",
-			function()
-				-- Double leader opens Harpoon's editable list rather than the ordinary buffer picker.
-				local harpoon = require("harpoon")
-				harpoon.ui:toggle_quick_menu(harpoon:list())
-			end,
-			desc = "Marks: Open Harpoon menu",
-		},
+		-- Keep the marks prefix free so adding a file never waits.
+		{ "<leader>ma", mark("add"), desc = "Marks: Add current file" },
+		{ "<leader>mm", menu, desc = "Marks: Open Harpoon menu" },
+		{ "<leader>mp", mark("prev"), desc = "Marks: Previous file" },
+		{ "<leader>mn", mark("next"), desc = "Marks: Next file" },
+		{ "<leader><leader>", menu, desc = "Marks: Open Harpoon menu" },
 	}
 	for index = 1, 9 do
 		local slot = index
@@ -119,41 +104,31 @@ M.flash = {
 	{
 		"s",
 		mode = { "n", "x", "o" },
-		function()
-			require("flash").jump()
-		end,
+		plugin_action("flash", "jump"),
 		desc = "Flash",
 	},
 	{
 		"S",
 		mode = { "n", "x", "o" },
-		function()
-			require("flash").treesitter()
-		end,
+		plugin_action("flash", "treesitter"),
 		desc = "Flash Treesitter",
 	},
 	{
 		"r",
 		mode = "o",
-		function()
-			require("flash").remote()
-		end,
+		plugin_action("flash", "remote"),
 		desc = "Remote Flash",
 	},
 	{
 		"R",
 		mode = { "o", "x" },
-		function()
-			require("flash").treesitter_search()
-		end,
+		plugin_action("flash", "treesitter_search"),
 		desc = "Treesitter Search",
 	},
 	{
 		"<c-s>",
 		mode = "c",
-		function()
-			require("flash").toggle()
-		end,
+		plugin_action("flash", "toggle"),
 		desc = "Toggle Flash Search",
 	},
 }
@@ -222,12 +197,6 @@ M.neotest = {
 	{ "<leader>vt", neotest_action("summary", "toggle"), desc = "View: Tests" },
 }
 
-local function dap_action(action)
-	return function()
-		require("dap")[action]()
-	end
-end
-
 M.dap = {
 	{
 		"<leader>dB",
@@ -240,11 +209,11 @@ M.dap = {
 		end,
 		desc = "Conditional breakpoint",
 	},
-	{ "<leader>db", dap_action("toggle_breakpoint"), desc = "Toggle breakpoint" },
-	{ "<leader>dc", dap_action("continue"), desc = "Continue / Start" },
-	{ "<leader>do", dap_action("step_over"), desc = "Step over" },
-	{ "<leader>di", dap_action("step_into"), desc = "Step into" },
-	{ "<leader>dO", dap_action("step_out"), desc = "Step out" },
+	{ "<leader>db", plugin_action("dap", "toggle_breakpoint"), desc = "Toggle breakpoint" },
+	{ "<leader>dc", plugin_action("dap", "continue"), desc = "Continue / Start" },
+	{ "<leader>do", plugin_action("dap", "step_over"), desc = "Step over" },
+	{ "<leader>di", plugin_action("dap", "step_into"), desc = "Step into" },
+	{ "<leader>dO", plugin_action("dap", "step_out"), desc = "Step out" },
 	{
 		"<leader>dr",
 		function()
@@ -252,23 +221,19 @@ M.dap = {
 		end,
 		desc = "Toggle REPL",
 	},
-	{ "<leader>dl", dap_action("run_last"), desc = "Run last" },
-	{ "<leader>dx", dap_action("terminate"), desc = "Terminate" },
+	{ "<leader>dl", plugin_action("dap", "run_last"), desc = "Run last" },
+	{ "<leader>dx", plugin_action("dap", "terminate"), desc = "Terminate" },
 }
 
 M.dapui = {
 	{
 		"<leader>vd",
-		function()
-			require("dotfiles.ui.dap").toggle()
-		end,
+		plugin_action("dotfiles.ui.dap", "toggle"),
 		desc = "View: Debug",
 	},
 	{
 		"<leader>de",
-		function()
-			require("dapui").eval()
-		end,
+		plugin_action("dapui", "eval"),
 		mode = { "n", "v" },
 		desc = "Eval expression",
 	},
@@ -279,16 +244,12 @@ M.dapui = {
 M.scissors = {
 	{
 		"<leader>ie",
-		function()
-			require("scissors").editSnippet()
-		end,
+		plugin_action("scissors", "editSnippet"),
 		desc = "Snippet: Edit",
 	},
 	{
 		"<leader>ia",
-		function()
-			require("scissors").addNewSnippet()
-		end,
+		plugin_action("scissors", "addNewSnippet"),
 		-- In visual mode the selection prefills the new snippet's body.
 		mode = { "n", "x" },
 		desc = "Snippet: Add",

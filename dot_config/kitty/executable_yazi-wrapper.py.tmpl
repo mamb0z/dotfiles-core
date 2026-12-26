@@ -9,6 +9,7 @@
 
 import json
 import os
+from pathlib import Path
 import shlex
 import subprocess
 import sys
@@ -18,16 +19,12 @@ pane_id = sys.argv[1] if len(sys.argv) > 1 else ""
 kitty_target_id = os.environ.get("YAZI_KITTY_TARGET_ID", "")
 cmux_target_id = os.environ.get("YAZI_CMUX_TARGET_ID", "")
 
-fd, tmp = tempfile.mkstemp(prefix="yazi-cwd.")
-os.close(fd)
-
-try:
+# Yazi may exit without recording a directory.
+with tempfile.TemporaryDirectory(prefix="yazi-cwd.") as directory:
+    tmp = Path(directory) / "cwd"
     subprocess.run(["yazi", f"--cwd-file={tmp}"])
-
-    if os.path.getsize(tmp) > 0:
-        with open(tmp) as f:
-            cwd = f.read().rstrip("\n")
-
+    cwd = tmp.read_text().rstrip("\n") if tmp.is_file() else ""
+    if cwd:
         command = "cd -- " + shlex.quote(cwd)
 
         if os.environ.get("TMUX") and pane_id:
@@ -57,8 +54,3 @@ try:
                 text=True,
                 env=env,
             )
-finally:
-    try:
-        os.remove(tmp)
-    except OSError:
-        pass

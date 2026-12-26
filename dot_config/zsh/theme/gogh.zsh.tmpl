@@ -8,34 +8,28 @@ _gogh_require_command() {
   fi
 }
 
-_gogh_validate_catalog() {
-  local catalog_file="$1"
+# Validate the same fields when caching the catalog and when importing a selection.
+_gogh_record_filter='
+  def colors: [.background, .foreground,
+    .color_01, .color_02, .color_03, .color_04, .color_05, .color_06, .color_07, .color_08,
+    .color_09, .color_10, .color_11, .color_12, .color_13, .color_14, .color_15, .color_16];
+  def valid_theme:
+    type == "object"
+    and (.name | type == "string" and length > 0 and length <= 200
+      and (explode | all(.[]; . >= 32 and . != 127)))
+    and (.variant | type == "string" and (ascii_downcase == "dark" or ascii_downcase == "light"))
+    and (colors | all(.[]; type == "string" and test("\\A#[0-9A-Fa-f]{6}\\z")));'
 
-  jq -e '
-    def hex: type == "string" and test("^#[0-9A-Fa-f]{6}$");
-    def valid_theme:
-      type == "object"
-      and (.name | type == "string" and length > 0 and length <= 200
-        and (explode | all(.[]; . >= 32 and . != 127)))
-      and (.variant | type == "string" and (ascii_downcase == "dark" or ascii_downcase == "light"))
-      and (.background | hex)
-      and (.foreground | hex)
-      and ([
-        .color_01, .color_02, .color_03, .color_04,
-        .color_05, .color_06, .color_07, .color_08,
-        .color_09, .color_10, .color_11, .color_12,
-        .color_13, .color_14, .color_15, .color_16
-      ] | all(.[]; hex));
-    type == "array" and length > 0 and all(.[]; valid_theme)
-  ' "$catalog_file" >/dev/null 2>&1
+_gogh_validate_catalog() {
+  jq -e "$_gogh_record_filter"'type == "array" and length > 0 and all(.[]; valid_theme)' "$1" >/dev/null 2>&1
 }
 
 _gogh_fetch_catalog() {
   local catalog_file="$_DOTFILES_GOGH_CATALOG_FILE"
   local temp_file
 
+  # Catalog entry already checked jq, only downloads need curl.
   _gogh_require_command curl || return 1
-  _gogh_require_command jq || return 1
 
   if ! mkdir -p "$_DOTFILES_GOGH_CACHE_DIR"; then
     error_log "theme" "Could not create Gogh cache directory"
@@ -93,14 +87,6 @@ _gogh_slug() {
     | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//'
 }
 
-_gogh_write_mapping() {
-  local output_file="$1"
-  local key="$2"
-  local value="$3"
-
-  printf '%s="%s"\n' "$key" "$value" >> "$output_file"
-}
-
 _gogh_import_index() {
   local index="$1"
   local catalog_file="$_DOTFILES_GOGH_CATALOG_FILE"
@@ -112,38 +98,27 @@ _gogh_import_index() {
     return 1
   }
 
-  if ! jq -e --argjson index "$index" '
-    .[$index]
-    | type == "object"
-      and (.name | type == "string" and length > 0 and length <= 200
-        and (explode | all(.[]; . >= 32 and . != 127)))
-      and (.variant | type == "string" and (ascii_downcase == "dark" or ascii_downcase == "light"))
-      and ([.background, .foreground,
-        .color_01, .color_02, .color_03, .color_04,
-        .color_05, .color_06, .color_07, .color_08,
-        .color_09, .color_10, .color_11, .color_12,
-        .color_13, .color_14, .color_15, .color_16]
-        | all(.[]; type == "string" and test("^#[0-9A-Fa-f]{6}$")))
-  ' "$catalog_file" >/dev/null 2>&1; then
+  # Valid names and colors contain no line breaks, so each output line is one field.
+  local record
+  record=$(jq -er --argjson index "$index" "$_gogh_record_filter"'
+    .[$index] | select(valid_theme) | .name, (.variant | ascii_downcase), colors[]
+  ' "$catalog_file") || {
     error_log "theme" "Selected Gogh palette failed validation"
     return 1
-  fi
-
-  name=$(jq -er --argjson index "$index" '.[$index].name' "$catalog_file") || return 1
-  mode=$(jq -er --argjson index "$index" '.[$index].variant | ascii_downcase' "$catalog_file") || return 1
-  palette=("${(@f)$(jq -er --argjson index "$index" '
-    .[$index]
-    | [.background, .foreground,
-      .color_01, .color_02, .color_03, .color_04,
-      .color_05, .color_06, .color_07, .color_08,
-      .color_09, .color_10, .color_11, .color_12,
-      .color_13, .color_14, .color_15, .color_16][]
-  ' "$catalog_file")}") || return 1
-
-  [[ ${#palette} -eq 18 ]] || {
-    error_log "theme" "Selected Gogh palette is incomplete"
+  }
+  palette=("${(@f)record}")
+  [[ ${#palette} -eq 20 ]] || {
+    error_log "theme" "Selected Gogh palette has an unexpected field count"
     return 1
   }
+  # One selection supplies a name, variant and eighteen colors.
+  (( $#palette == 20 )) || {
+    error_log "theme" "Selected Gogh palette is incomplete or ambiguous"
+    return 1
+  }
+  name=$palette[1]
+  mode=$palette[2]
+  shift 2 palette
 
   slug="$(_gogh_slug "$name")"
   [[ -n "$slug" ]] || slug="theme-$index"
@@ -186,23 +161,13 @@ _gogh_import_index() {
     # The shared compiler supplies UI and prompt roles even for older imports.
     printf '# Generated app adapters\n'
     printf 'nvim_background="%s"\n' "$mode"
+    # Publish the fixed app mappings in the same checked write as the palette.
+    printf '%s\n' 'nvim_colorscheme="dotfiles-gogh"' 'nvim_lualine="dotfiles-gogh"' 'bat_theme="ansi"' 'eza_theme="default"'
   } >| "$temp_file" || {
     rm -f -- "$temp_file"
     error_log "theme" "Could not write imported Gogh theme"
     return 1
   }
-
-  local mapping_failed=0
-  _gogh_write_mapping "$temp_file" nvim_colorscheme dotfiles-gogh || mapping_failed=1
-  _gogh_write_mapping "$temp_file" nvim_lualine dotfiles-gogh || mapping_failed=1
-  _gogh_write_mapping "$temp_file" bat_theme ansi || mapping_failed=1
-  _gogh_write_mapping "$temp_file" eza_theme default || mapping_failed=1
-
-  if [[ $mapping_failed -ne 0 ]]; then
-    rm -f -- "$temp_file"
-    error_log "theme" "Could not write imported Gogh app mappings"
-    return 1
-  fi
 
   chmod 600 "$temp_file" 2>/dev/null
   if ! mv -f "$temp_file" "$target_file"; then

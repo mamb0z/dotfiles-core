@@ -27,19 +27,18 @@ fi
 # and prints one `tool version (missing) …` line per uninstalled runtime,
 # nothing at all when everything is present.
 typeset missing_output output
-typeset -a missing
-if ! missing_output=$(mise ls --missing 2>&1); then
-	error_log "mise" "Could not inspect configured runtimes: ${missing_output}"
+# Warnings stay on stderr so only reported missing rows trigger installation.
+if ! missing_output=$(mise ls --missing); then
+	error_log "mise" "Could not inspect configured runtimes"
 	exit 1
 fi
-missing=(${(f)"$(print -r -- "$missing_output" | awk 'NF {print $1 "@" $2}')"})
-
-if ((${#missing} == 0)); then
+if [[ "$missing_output" != *[![:space:]]* ]]; then
 	info_log "mise" "All pinned runtimes are already installed"
 	exit 0
 fi
 
-info_log "mise" "Installing ${#missing} missing runtimes: ${(j: :)missing}"
+info_log "mise" "Installing missing runtimes:
+$missing_output"
 
 # Log mise's own output on failure instead of discarding it: a runtime that
 # fails to build is the kind of thing that otherwise goes unnoticed until

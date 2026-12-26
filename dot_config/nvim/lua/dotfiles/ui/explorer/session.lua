@@ -1,8 +1,6 @@
 -- Persist only per-tab Explorer visibility; restored buffers determine roots and revealed files.
 local M = {}
 
-local pending
-
 function M.capture()
 	local tabs = vim.api.nvim_list_tabpages()
 	local tab_states = require("dotfiles.ui.explorer").session_state(tabs)
@@ -10,15 +8,8 @@ function M.capture()
 	return { tabs = tab_states }
 end
 
-function M.stage(state)
-	-- Missing or malformed Explorer data leaves no visibility state to restore.
-	pending = type(state) == "table" and state or nil
-end
-
-function M.restore(on_restored)
-	local saved = pending
-	pending = nil
-	if type(saved) ~= "table" or type(saved.tabs) ~= "table" then
+function M.restore(saved, on_restored)
+	if type(saved.tabs) ~= "table" then
 		if on_restored then
 			on_restored()
 		end
@@ -51,14 +42,14 @@ function M.restore(on_restored)
 
 		local state = states[index]
 		local tabpage = tabs[index]
-		if not tabpage or not state.open then
+		if not tabpage or not vim.api.nvim_tabpage_is_valid(tabpage) or not state.open then
 			restore_tab(index + 1)
 			return
 		end
 
 		-- Snacks opens asynchronously, so wait before selecting the next saved tab.
 		vim.api.nvim_set_current_tabpage(tabpage)
-		require("dotfiles.ui.explorer").restore(state, function()
+		require("dotfiles.ui.explorer").show(function()
 			restore_tab(index + 1)
 		end)
 	end

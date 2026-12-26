@@ -91,17 +91,18 @@ fi
 # Fingerprint of everything the container is created from. Since this runs on
 # every apply, an existing container with the same fingerprint is kept as is,
 # so applies do not restart the gateway for nothing.
-if command -v sha256sum >/dev/null 2>&1; then
-	_sha() { sha256sum | cut -d' ' -f1; }
-else
-	_sha() { shasum -a 256 | cut -d' ' -f1; }
-fi
+# A partial input or failed hash must never trigger container replacement.
+typeset -a digest=(sha256sum)
+command -v sha256sum >/dev/null 2>&1 || digest=(shasum -a 256)
 _fingerprint="$(
+	setopt pipefail
 	{
-		print -r -- "$_image" "$AI_GATEWAY_UPSTREAM"
-		cat "${_dir}/config.json" "$_secrets" "$0"
-	} | _sha
-)"
+		print -r -- "$_image" "$AI_GATEWAY_UPSTREAM" &&
+			cat "${_dir}/config.json" "$_secrets" "$0"
+	} | "${digest[@]}"
+)" || { error_log "ai-gateway" "Could not fingerprint gateway inputs"; exit 1; }
+_fingerprint=${_fingerprint%%[[:space:]]*}
+[[ -n "$_fingerprint" ]] || { error_log "ai-gateway" "Empty gateway fingerprint"; exit 1; }
 if [ "$(docker inspect -f '{{ index .Config.Labels "ai-gateway.fingerprint" }}' "$_name" 2>/dev/null)" = "$_fingerprint" ]; then
 	debug_log "ai-gateway" "Local AI gateway is up to date"
 	exit 0
