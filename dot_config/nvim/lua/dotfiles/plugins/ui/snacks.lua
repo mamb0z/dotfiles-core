@@ -259,18 +259,16 @@ return {
 					-- 50 columns fits long Java class names in deep packages (default 40).
 					-- The search box stays hidden: finding files is the file picker's job.
 					layout = { hidden = { "input" }, layout = { position = "right", width = 50 } },
-					-- Halve the tree indent to one column per level. Snacks hardcodes
-					-- the blank indent under a last child, so `icons.tree` alone
-					-- would misalign the guides.
+					-- Show nesting by indent alone, without guide lines. These are two spaces
+					-- rather than empty to match the blank Snacks hardcodes under a last child;
+					-- otherwise siblings would not line up.
+					icons = { tree = { vertical = "  ", middle = "  ", last = "  " } },
+					-- Halve that indent to one column per level, so deep packages fit.
 					format = function(item, picker)
 						local ret = Snacks.picker.format.file(item, picker)
 						for _, chunk in ipairs(ret) do
 							if chunk[2] == "SnacksPickerTree" then
-								chunk[1] = chunk[1]
-									:gsub("│ ", "│")
-									:gsub("  ", " ")
-									:gsub("├╴", "├")
-									:gsub("└╴", "└")
+								chunk[1] = chunk[1]:gsub("  ", " ")
 							end
 						end
 						return ret
