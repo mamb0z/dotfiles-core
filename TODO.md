@@ -22,3 +22,11 @@
 
 - [ ] Add a debugging Hydra for continue, stepping, breakpoints, restart, and termination.
 - [ ] Add a diagnostics Hydra for navigation, severity filtering, and diagnostic details.
+
+<!-- One tab per agent and project seems enough while agents mostly explain code and make very small edits. -->
+
+- [ ] Keep testing Sidekick agent tabs in daily use (restore, titles, scrolling). Decide whether one Claude tab and one Codex tab per project is enough, or whether to support several chats.
+
+<!-- tmux keeps chats running after Neovim closes, but it adds another terminal layer between Neovim and the agent. -->
+
+- [ ] Decide whether tmux should stay as Sidekick's backend. Compare it with Rex, Zellij, zmx, and running without a multiplexer.
