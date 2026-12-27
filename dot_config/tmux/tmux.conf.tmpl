@@ -141,20 +141,25 @@ bind C-n next-window
 bind h select-pane -L
 bind j select-pane -D
 bind k select-pane -U
-# ROpt+e or Ctrl+E: yazi. A pane in ssh browses that host over SFTP instead, and
-# E opens termscp for it. The script behind both is private, so machines without
+# ROpt+e or Ctrl+E: yazi, as a popup like lazygit so the pane stays in place
+# behind it. A pane in ssh browses that host over SFTP instead, and
+# E opens termscp for it in a popup too. The script behind both is private, so machines without
 # it only get local yazi.
 %hidden SSH_PANE="#{m/r:^(ssh|sshm|kitten)$,#{pane_current_command}}"
 bind e if-shell -F "$SSH_PANE" {
-  run-shell 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux new-window -n yazi-ssh -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py files\""'
+  run-shell -b 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux display-popup -E -w 95% -h 90% -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py files\""'
 } {
-  run-shell 'tmux new-window -S -n yazi -c "#{pane_current_path}" "{{ .chezmoi.homeDir }}/.config/kitty/yazi-wrapper.py #{pane_id}"'
+  run-shell -b 'tmux display-popup -E -w 95% -h 90% -d "#{pane_current_path}" "{{ .chezmoi.homeDir }}/.config/kitty/yazi-wrapper.py #{pane_id}"'
 }
 bind E if-shell -F "$SSH_PANE" {
-  run-shell 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux new-window -n termscp -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py files-home\""'
+  run-shell -b 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux display-popup -E -w 95% -h 90% -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py files-home\""'
 } {
   display-message "termscp needs a pane that is in ssh"
 }
+# Save (C-s) or copy (C-y) the pane's whole history, not just what is on screen;
+# -J rejoins wrapped lines. Kitty sends these for Ctrl+S and Ctrl+Shift+S on macOS.
+bind C-s run-shell -b 'tmux capture-pane -p -J -S - -t #{pane_id} | {{ .chezmoi.homeDir }}/.config/kitty/save-scrollback.sh'
+bind C-y run-shell -b 'tmux capture-pane -p -J -S - -t #{pane_id} | pbcopy' \; display-message "Copied the pane's full history"
 # Tools over the active pane, for its folder, or for the host when it is in ssh:
 # g lazygit (ROpt+g, Ctrl+G), G commit graph, O lazydocker, M-i processes, I repo
 # summary. In ssh the git views are typed into the remote shell, which has the repo.

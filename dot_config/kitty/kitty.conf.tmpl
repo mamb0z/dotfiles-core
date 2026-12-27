@@ -307,7 +307,7 @@ tab_bar_filter session:.
 # ssh-aware versions (and adds shift+e and o) through local.d: a later `map`
 # for the same chord wins, and local.d is globincluded below.
 map ctrl+e       send_text all \x20y\r
-# tmux opens Yazi in a tmux tab at the active pane's folder.
+# tmux opens Yazi as a popup at the active pane's folder.
 map --when-focus-on var:in_tmux ctrl+e send_text all \x01e
 # lazygit.sh titles the overlay "<repo> - lazygit" so the tab names the repo.
 map ctrl+g       launch --type=overlay --cwd=current zsh -ic {{ .chezmoi.homeDir }}/.config/kitty/lazygit.sh
