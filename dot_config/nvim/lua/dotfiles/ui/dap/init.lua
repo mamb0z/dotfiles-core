@@ -60,6 +60,11 @@ end
 
 function M.suspend_for_save()
 	if not debug_tab_is_open() then
+		-- Closed by hand, with :q or :tabclose. Without this the project kept reopening it.
+		-- After an earlier save hid the tab, debug_tab is nil and it still counts as open.
+		if debug_tab then
+			session_open, debug_tab, return_tab = false, nil, nil
+		end
 		return
 	end
 
