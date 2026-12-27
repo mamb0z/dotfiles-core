@@ -9,8 +9,7 @@ return {
 		-- A function, so importing this spec never loads the key data.
 		keys = function() return require("dotfiles.keymaps.specs").sidekick end,
 		opts = {
-			-- Next-edit suggestions need a Copilot subscription; inline suggestions
-			-- stay with Minuet and the local AI gateway (tools/minuet.lua).
+			-- Next-edit suggestions need a Copilot subscription, so they stay off.
 			nes = { enabled = false },
 			cli = {
 				win = {

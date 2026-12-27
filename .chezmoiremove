@@ -69,3 +69,8 @@
 
 # Unused, and its GitHub mirror is archived. A leftover spec would keep loading it.
 .config/nvim/lua/dotfiles/plugins/tools/devcontainer.lua
+
+# Local AI completion was dropped; a leftover Minuet spec would keep loading, and
+# the gateway directory still holds its generated keys.
+.config/ai-gateway
+.config/nvim/lua/dotfiles/plugins/tools/minuet.lua

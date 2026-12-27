@@ -3,12 +3,12 @@
 -- by core.neovide (font size) and plugins/lazy specs (lualine, dashboard).
 vim.g.nvim_preview = vim.env.NVIM_PREVIEW == "1"
 
--- AI completion backend for the blink menu: "copilot" (needs a Copilot
--- subscription), "minuet" (local Ollama), or "off". An environment override
--- lets a launch disable inference without changing the shared config.
-local backend = vim.env.NVIM_AI_COMPLETION or vim.g.ai_completion or "minuet"
+-- AI completion for the blink menu is off unless "copilot" is chosen, because
+-- Copilot needs a subscription. An environment override lets a single launch
+-- choose without changing the shared config.
+local backend = vim.env.NVIM_AI_COMPLETION or vim.g.ai_completion
 -- All plugin specs see the same decision, including previews and unrecognized settings.
-vim.g.ai_completion = not vim.g.nvim_preview and (backend == "copilot" or backend == "minuet") and backend or nil
+vim.g.ai_completion = not vim.g.nvim_preview and backend == "copilot" and backend or nil
 
 -- Keymaps require project-manager.nvim before lazy.setup runs, so clone it into
 -- lazy's own plugin directory on first start and put it on the rtp this early.

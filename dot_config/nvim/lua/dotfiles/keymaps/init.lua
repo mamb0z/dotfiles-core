@@ -254,7 +254,7 @@ if not vim.g.nvim_preview then
 	for lhs, scope in pairs({ ["<leader>ua"] = "buffer", ["<leader>uA"] = "global" }) do
 		map("n", lhs, function()
 			if not vim.g.ai_completion then
-				return vim.notify("AI completion is off; choose a backend with NVIM_AI_COMPLETION before launching")
+				return vim.notify("AI completion is off; launch with NVIM_AI_COMPLETION=copilot to use it")
 			end
 			local disabled = flip(scope, "ai_completion_disabled")
 			-- Hide suggestions after the scope flag changes so Blink sees the new state.

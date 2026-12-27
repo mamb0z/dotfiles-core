@@ -68,30 +68,6 @@ The account itself is registered once with
 `/msg NickServ REGISTER <password> <email>` and confirmed from the emailed
 `VERIFY` command. OFTC has no automatic login configured.
 
-## Local AI gateway
-
-<!-- Minuet uses the same gateway container setup creates, without a separate availability probe. -->
-
-`~/.config/ai-gateway/setup.zsh` runs [Bifrost](https://github.com/maximhq/bifrost)
-in Docker on `127.0.0.1:4000` (dashboard at the same address), and Minuet points
-directly to that container. It is opt-in per machine: the upstream Ollama
-URL names a private host, so it lives in the OS secret store, not this repo.
-Store it once, then run setup (every later apply reruns it, retrying if Docker
-was down and leaving an unchanged gateway running):
-
-```sh
-# macOS (Keychain)
-security add-generic-password -a "$USER" -s ai-gateway-upstream -w
-# Linux (libsecret)
-secret-tool store --label="AI gateway upstream" service ai-gateway-upstream
-
-~/.config/ai-gateway/setup.zsh
-```
-
-Setup generates `~/.config/ai-gateway/secrets.env` (mode 600) with the client
-key (`AI_GATEWAY_KEY`, sent as `Authorization: Bearer`) and the dashboard
-password (user `admin`, `BIFROST_ADMIN_PASSWORD`). Docker must be running.
-
 ## If the shell looks unconfigured
 
 No atuin on `^R`, no zoxide, a plain prompt: the account is still on its old

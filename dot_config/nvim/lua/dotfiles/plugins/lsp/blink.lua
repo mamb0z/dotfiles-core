@@ -56,7 +56,7 @@ return {
 		},
 		sources = {
 			-- Deliberately not blink's default set, which also adds `path` and
-			-- `buffer`. Completion here is the language server, one AI backend,
+			-- `buffer`. Completion here is the language server, Copilot when enabled,
 			-- and the hand-written snippets under <config>/snippets.
 			-- Re-evaluate toggles for each completion without overriding provider availability checks.
 			default = function()
@@ -89,18 +89,6 @@ return {
 					-- poorly against a short prefix and would otherwise rank
 					-- below every LSP symbol. This is the knob to lower if
 					-- Copilot starts crowding the menu.
-					score_offset = 100,
-				},
-				-- The local alternative to Copilot (plugins/tools/minuet.lua).
-				minuet = {
-					name = "minuet",
-					module = "minuet.blink",
-					async = true,
-					-- Matches minuet's own request timeout, so blink does not drop
-					-- a completion the model is still generating.
-					timeout_ms = 3000,
-					-- Same ranking reason as Copilot: long multi-line items lose
-					-- to short LSP symbols on fuzzy score alone.
 					score_offset = 100,
 				},
 			},
