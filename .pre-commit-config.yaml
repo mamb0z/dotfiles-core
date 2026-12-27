@@ -14,9 +14,8 @@ repos:
       - id: trailing-whitespace
         exclude: ^\.chezmoitemplates/
       - id: end-of-file-fixer
-        # nvim-scissors rewrites snippet JSON with no final newline on every
-        # save; fixing it here would only churn the next edit's diff.
-        exclude: ^(\.chezmoitemplates/|nvim-snippets/.*\.json$)
+        # Keep template endings as written because they affect rendered output.
+        exclude: ^\.chezmoitemplates/
       - id: check-yaml
         args: [--allow-multiple-documents]
       - id: check-json
@@ -108,6 +107,5 @@ repos:
         entry: prettier --write
         language: system
         types_or: [markdown, json, yaml]
-        # Snippet JSON is written by nvim-scissors (vim.json.encode, sorted
-        # keys); prettier would re-wrap it differently after every save.
-        exclude: ^(\.chezmoitemplates/|nvim-snippets/.*\.json$)
+        # Raw templates contain Go syntax that Prettier cannot parse.
+        exclude: ^\.chezmoitemplates/

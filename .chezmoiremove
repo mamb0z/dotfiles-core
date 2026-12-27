@@ -74,3 +74,7 @@
 # the gateway directory still holds its generated keys.
 .config/ai-gateway
 .config/nvim/lua/dotfiles/plugins/tools/minuet.lua
+
+# Drop the old snippet link and the Scissors spec that lazy.nvim would still import.
+.config/nvim/snippets
+.config/nvim/lua/dotfiles/plugins/editor/scissors.lua

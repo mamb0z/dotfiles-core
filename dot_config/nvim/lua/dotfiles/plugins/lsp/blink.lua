@@ -2,8 +2,10 @@
 
 -- Startup selected the provider before lazy built the specs.
 local ai_source = vim.g.ai_completion
-local default_sources = { "lsp", "snippets" }
-if ai_source then table.insert(default_sources, 2, ai_source) end
+-- The language server is the only source unless AI completion is enabled.
+local lsp_sources = { "lsp" }
+local default_sources = lsp_sources
+if ai_source then default_sources = { "lsp", ai_source } end
 
 return {
 	"saghen/blink.cmp",
@@ -23,6 +25,7 @@ return {
 		enabled = function() return vim.bo.filetype == "snacks_picker_input" and "force" or true end,
 		-- Completion-menu keys are internal to blink, not part of the global layer.
 		keymap = {
+			-- Keep placeholder jumps for completions returned by language servers.
 			preset = "enter",
 			-- Blink's own fallback defers the picker's <CR>, where leaving insert mode
 			-- only takes effect on the next key, so a jump needed Enter twice.
@@ -55,32 +58,15 @@ return {
 			documentation = { auto_show = true, window = { border = "none" } },
 		},
 		sources = {
-			-- Deliberately not blink's default set, which also adds `path` and
-			-- `buffer`. Completion here is the language server, Copilot when enabled,
-			-- and the hand-written snippets under <config>/snippets.
 			-- Re-evaluate toggles for each completion without overriding provider availability checks.
 			default = function()
-				if vim.g.ai_completion_disabled or vim.b.ai_completion_disabled then return { "lsp", "snippets" } end
+				if vim.g.ai_completion_disabled or vim.b.ai_completion_disabled then return lsp_sources end
 				return default_sources
 			end,
 			-- Picker search boxes only get kind-filter completion, never LSP/AI.
 			per_filetype = { snacks_picker_input = { "picker_kinds" } },
 			providers = {
 				picker_kinds = { name = "Kinds", module = "dotfiles.ui.picker_kinds" },
-				snippets = {
-					opts = {
-						-- No friendly-snippets dependency: this provider reads
-						-- only what is checked in under `search_paths`. Left at
-						-- its default `true`, blink would scan every runtime
-						-- path for a `friendly.snippets` directory on every
-						-- reload and find nothing.
-						friendly_snippets = false,
-						-- The blink default, spelled out because nvim-scissors
-						-- (plugins/editor/scissors.lua) writes to the same
-						-- directory and the two have to agree.
-						search_paths = { vim.fn.stdpath("config") .. "/snippets" },
-					},
-				},
 				copilot = {
 					name = "copilot",
 					module = "blink-copilot",

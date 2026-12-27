@@ -1,12 +1,10 @@
-# Repository-only files.
+# Keep repository-only files out of the home directory.
 .DS_Store
 **/.DS_Store
 .gitignore
 bootstrap.sh
 docs/
 scripts/
-# Reached through the ~/.config/nvim/snippets symlink, not deployed as copies.
-nvim-snippets/
 *.md
 **/*.md
 

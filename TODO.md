@@ -14,6 +14,10 @@
 
 - [ ] Try the `scrolloffpad` option in Neovim 0.13.
 
+<!-- Custom snippet files and their editor were removed together. -->
+
+- [ ] Revisit custom Neovim snippets and decide how to store, edit, and complete them.
+
 <!-- Yazi supports only parent/current/preview in its built-in manager layout. -->
 
 - [ ] Prototype a custom Yazi manager renderer with grandparent, parent, current, and preview columns.

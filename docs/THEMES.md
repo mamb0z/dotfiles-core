@@ -41,7 +41,7 @@ and compiled color assignments. Neovim reads that snapshot even when launched
 outside a terminal. Other Zsh sessions notice changed colors at their next
 prompt. Favorites live in `theme-favorites`. These paths respect `XDG_STATE_HOME`.
 
-Run `zsh -f scripts/tests/theme.zsh` for an isolated offline integration test.
+<!-- Preserve the migration details for machines that still have the old theme files. -->
 
 Selections left by
 the former curated-file system are migrated automatically to their `gogh-`

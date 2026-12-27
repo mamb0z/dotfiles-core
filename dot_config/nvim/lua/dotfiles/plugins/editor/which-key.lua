@@ -4,6 +4,7 @@ return {
 	opts = {
 		-- which-key ignores 'winborder' (its default is "none"), so pass it through.
 		win = { border = vim.o.winborder },
+		-- List prefixes with active mappings so the menu only shows available actions.
 		spec = {
 			-- x too: a visual selection can be sent straight to the agent.
 			{ "<leader>a", group = "AI", mode = { "n", "x" } },
@@ -17,8 +18,6 @@ return {
 			-- Visual only: in normal mode <leader>h is a plain key that opens the
 			-- hunk mode (ui/modal.lua), whose heads live under their own node.
 			{ "<leader>h", group = "Hunk", mode = "x" },
-			-- x too: adding a snippet from a visual selection prefills its body.
-			{ "<leader>i", group = "Snippets", mode = { "n", "x" } },
 			{ "<leader>l", group = "LSP", mode = { "n", "x" } },
 			{ "<leader>d", group = "Debug", mode = { "n", "x" } },
 			{ "<leader>t", group = "Test" },

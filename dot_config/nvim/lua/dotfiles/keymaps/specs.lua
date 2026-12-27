@@ -133,17 +133,10 @@ M.dap = {
 	{ "<leader>dx", plugin_action("dap", "terminate"), desc = "Terminate" },
 }
 
+-- These bindings load the debug UI only when it is needed.
 M.dapui = {
 	{ "<leader>vd", plugin_action("dotfiles.ui.dap", "toggle"), desc = "View: Debug" },
 	{ "<leader>de", plugin_action("dapui", "eval"), mode = { "n", "v" }, desc = "Eval expression" },
-}
-
--- <leader>s is the document-symbol picker, so snippets take the free i
--- ("insert") group.
-M.scissors = {
-	{ "<leader>ie", plugin_action("scissors", "editSnippet"), desc = "Snippet: Edit" },
-	-- In visual mode the selection prefills the new snippet's body.
-	{ "<leader>ia", plugin_action("scissors", "addNewSnippet"), mode = { "n", "x" }, desc = "Snippet: Add" },
 }
 
 -- Search-and-replace covers the same root <leader>fg greps, so a project
