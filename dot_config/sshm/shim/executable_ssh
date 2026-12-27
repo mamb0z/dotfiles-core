@@ -108,8 +108,11 @@ fi
 # docs/TOOLS.md for why that is not obtainable without polling.
 SSH_TAB_COLOR="${SSH_TAB_COLOR:-#d79921}"
 
+# Not inside tmux: panes inherit the KITTY_WINDOW_ID of whichever window started
+# the tmux server, so the kitten rejects the login as coming from another window.
+# Plain ssh works there, as in the ssh() wrapper (dot_config/zsh/ssh.zsh).
 in_kitty=0
-if [ -n "$KITTY_WINDOW_ID" ] && command -v kitten >/dev/null 2>&1; then
+if [ -n "$KITTY_WINDOW_ID" ] && [ -z "$TMUX" ] && command -v kitten >/dev/null 2>&1; then
   in_kitty=1
 fi
 
