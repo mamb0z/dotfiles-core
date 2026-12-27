@@ -96,7 +96,8 @@ class WorkspacePicker(App[None]):
     #body { padding: 1 2 0 2; height: 1fr; }
     #heading { text-style: bold; color: $accent; height: 1; }
     #summary { color: $text-muted; height: 1; margin-bottom: 1; }
-    #search { margin-bottom: 1; border: round $surface-lighten-2; }
+    /* Give the workspace list the full height until search is requested. */
+    #search { display: none; margin-bottom: 1; border: round $surface-lighten-2; }
     #search:focus { border: round $accent; }
     #main { height: 1fr; }
     #sessions { width: 55%; height: 1fr; border: round $surface-lighten-2; }
@@ -116,8 +117,9 @@ class WorkspacePicker(App[None]):
     """
     BINDINGS: ClassVar = [
         Binding("enter", "open_workspace", "Open", priority=True),
-        Binding("escape", "quit", "Exit"),
-        Binding("ctrl+f", "search", "Find"),
+        Binding("escape", "back", "Back"),
+        Binding("slash", "search", "Find", key_display="/"),
+        Binding("ctrl+f", "search", show=False),
         Binding("ctrl+n", "new", "New", priority=True),
         Binding("ctrl+r", "rename", "Rename", priority=True),
         Binding("ctrl+s", "save", "Save layout", priority=True),
@@ -154,7 +156,8 @@ class WorkspacePicker(App[None]):
     def on_mount(self) -> None:
         table = self.query_one(DataTable)
         table.add_columns("Workspace", "Type", "State")
-        self.query_one(Input).focus()
+        # The picker opens ready for arrow keys and Enter.
+        table.focus()
         self.action_reload()
 
     def on_resize(self, event) -> None:
@@ -163,6 +166,7 @@ class WorkspacePicker(App[None]):
     def check_action(self, action, parameters):
         # Modal controls keep their normal focus navigation; workspace shortcuts act on the underlying list.
         if isinstance(self.screen, ModalScreen) and action in {
+            "back",
             "open_workspace",
             "search",
             "new",
@@ -294,7 +298,19 @@ class WorkspacePicker(App[None]):
             self.busy = False
 
     def action_search(self) -> None:
-        self.query_one(Input).focus()
+        search = self.query_one("#search", Input)
+        search.display = True
+        search.focus()
+
+    def action_back(self) -> None:
+        search = self.query_one("#search", Input)
+        # Esc first restores the full list so the workspace picker stays open.
+        if search.display:
+            search.value = ""
+            search.display = False
+            self.action_focus_list()
+        else:
+            self.exit()
 
     def action_focus_list(self) -> None:
         self.query_one(DataTable).focus()
