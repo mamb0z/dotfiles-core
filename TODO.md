@@ -8,8 +8,6 @@
 
 <!-- Evaluate the new highlighting integration during regular blame review. -->
 
-- [ ] Try out diffs.nvim.
-
 <!-- Revisit scrolling behavior when the option becomes available in the stable release. -->
 
 - [ ] Try the `scrolloffpad` option in Neovim 0.13.

@@ -397,6 +397,33 @@ map("n", "<leader>gD", function()
 	end
 end, { desc = "CodeDiff review" })
 map("n", "<leader>gd", "<cmd>CodeDiff file HEAD<CR>", { desc = "CodeDiff current file" })
+-- Scroll every uncommitted change in one read-only tab; CodeDiff shows only one file at a time.
+map("n", "<leader>gu", function()
+	-- Pressing it again inside the diff must keep that repository, since a terminal has no file to find it from.
+	local previous = vim.t.unified_diff
+	local root = previous and previous.root or vim.fs.root(0, ".git")
+	if not root then return vim.notify("Not in a git repository", vim.log.levels.WARN) end
+	if vim.fn.executable("delta") == 0 then return vim.notify("delta is not installed", vim.log.levels.WARN) end
+	-- Check first so a clean repository shows a message instead of an empty tab.
+	local status = vim.system({ "git", "diff", "--quiet", "HEAD" }, { cwd = root }):wait().code
+	if status == 0 then return vim.notify("No uncommitted changes", vim.log.levels.INFO) end
+	if status ~= 1 then return vim.notify("Git could not compare against HEAD", vim.log.levels.WARN) end
+	-- A repeat press replaces the old output instead of stacking tabs.
+	if previous and vim.api.nvim_buf_is_valid(previous.buf) then
+		vim.api.nvim_buf_delete(previous.buf, { force = true })
+	end
+	vim.cmd.tabnew()
+	local buf = vim.api.nvim_get_current_buf()
+	vim.t.unified_diff = { root = root, buf = buf }
+	vim.t.tabname = "DiffAll"
+	-- Without delta's pager, normal Neovim scrolling, search and yank work on the whole diff.
+	vim.fn.jobstart("git diff HEAD | delta --paging=never", { term = true, cwd = root })
+	-- Keep as much of a long diff as the terminal allows, but leave it out of the buffer list.
+	vim.bo[buf].scrollback = 100000
+	vim.bo[buf].buflisted = false
+	-- Closing only the tab would leave the finished terminal in memory; deleting it closes both.
+	map("n", "q", function() vim.api.nvim_buf_delete(buf, { force = true }) end, { buffer = buf, desc = "Close diff" })
+end, { desc = "Git all changes (unified)" })
 map("n", "<leader>gc", function()
 	if vim.t.codediff_view then vim.cmd("CodeDiff") end
 end, { desc = "CodeDiff close" })

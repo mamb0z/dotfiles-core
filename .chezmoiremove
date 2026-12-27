@@ -78,3 +78,6 @@
 # Drop the old snippet link and the Scissors spec that lazy.nvim would still import.
 .config/nvim/snippets
 .config/nvim/lua/dotfiles/plugins/editor/scissors.lua
+
+# The hunk and blame popups work without diffs.nvim; a leftover spec would keep loading it.
+.config/nvim/lua/dotfiles/plugins/git/diffs.lua
