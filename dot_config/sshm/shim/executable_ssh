@@ -59,9 +59,7 @@ while [ "$remaining" -gt 0 ]; do
       ;;
     -F*)
       # Attached form: -F/path/to/hosts.conf
-      if [ "${arg#-F}" = "$hosts_conf" ]; then
-        continue
-      fi
+      if [ "${arg#-F}" = "$hosts_conf" ]; then continue; fi
       ;;
   esac
   # Keep it: append to the end, past the args still waiting to be examined.
@@ -95,9 +93,7 @@ for arg in "$@"; do
   esac
 done
 
-if [ -n "$dest" ] && [ -t 1 ]; then
-  printf '\033]2;%s\007' "$dest"
-fi
+if [ -n "$dest" ] && [ -t 1 ]; then printf '\033]2;%s\007' "$dest"; fi
 
 # Tint the tab for the duration of the session, so a remote tab is obvious at a
 # glance. Foreground only: the tab bar background comes from whichever theme the
@@ -112,9 +108,7 @@ SSH_TAB_COLOR="${SSH_TAB_COLOR:-#d79921}"
 # the tmux server, so the kitten rejects the login as coming from another window.
 # Plain ssh works there, as in the ssh() wrapper (dot_config/zsh/ssh.zsh).
 in_kitty=0
-if [ -n "$KITTY_WINDOW_ID" ] && [ -z "$TMUX" ] && command -v kitten >/dev/null 2>&1; then
-  in_kitty=1
-fi
+if [ -n "$KITTY_WINDOW_ID" ] && [ -z "$TMUX" ] && command -v kitten >/dev/null 2>&1; then in_kitty=1; fi
 
 # Report a connection's exit status to whoever launched sshm.
 #
@@ -156,15 +150,11 @@ if [ "$in_kitty" = 1 ] && [ -n "$dest" ]; then
   # exec'd: after an exec there is no "us" left to undo the colour, which would
   # strand the tint on a tab that outlives the session (running `sshm` from an
   # ordinary long-lived window rather than from Cmd+Shift+m).
+  # This branch only runs inside Kitty, so the kitten is always available.
   trap 'set_tab_color NONE' EXIT INT TERM HUP
 
-  if [ "$in_kitty" = 1 ]; then
-    kitten ssh "$@"
-    status=$?
-  else
-    ssh "$@"
-    status=$?
-  fi
+  kitten ssh "$@"
+  status=$?
 
   report_status "$status"
   exit "$status"
@@ -177,8 +167,6 @@ fi
 # SSH kitten is meant to run inside a kitty window" — so this check is what
 # keeps sshm working from a non-kitty terminal, a script, or an agent session.
 # Failing open to plain ssh costs terminfo and file push, not access.
-if [ "$in_kitty" = 1 ]; then
-  exec kitten ssh "$@"
-fi
+[ "$in_kitty" != 1 ] || exec kitten ssh "$@"
 
 exec ssh "$@"

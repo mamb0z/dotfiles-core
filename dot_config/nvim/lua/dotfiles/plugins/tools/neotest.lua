@@ -13,9 +13,7 @@ return {
 			"nvim-neotest/neotest-python",
 		},
 		-- A function, so importing this spec never loads the key data.
-		keys = function()
-			return require("dotfiles.keymaps.specs").neotest
-		end,
+		keys = function() return require("dotfiles.keymaps.specs").neotest end,
 		config = function()
 			-- setup() merges over its defaults, so a partial table is the
 			-- documented call shape even though the parameter type is complete.
@@ -39,11 +37,7 @@ return {
 					unknown = "?",
 				},
 				---@diagnostic disable-next-line: missing-fields
-				floating = {
-					border = "rounded",
-					max_height = 0.8,
-					max_width = 0.8,
-				},
+				floating = { border = "rounded", max_height = 0.8, max_width = 0.8 },
 			})
 
 			-- Patch nvim-java's enrich_config to handle attach requests (used by neotest-java)
@@ -52,9 +46,7 @@ return {
 			if ok then
 				local orig_enrich = DapSetup.enrich_config
 				function DapSetup:enrich_config(config)
-					if config.request == "attach" then
-						return vim.deepcopy(config)
-					end
+					if config.request == "attach" then return vim.deepcopy(config) end
 					return orig_enrich(self, config)
 				end
 			end

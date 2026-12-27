@@ -14,8 +14,6 @@ return {
 		-- Tiny windows (splits, previews) have no room to spare for headers.
 		min_window_height = 15,
 		-- Only real file buffers; markview already structures Markdown.
-		on_attach = function(buf)
-			return vim.bo[buf].buftype == "" and vim.bo[buf].filetype ~= "markdown"
-		end,
+		on_attach = function(buf) return vim.bo[buf].buftype == "" and vim.bo[buf].filetype ~= "markdown" end,
 	},
 }

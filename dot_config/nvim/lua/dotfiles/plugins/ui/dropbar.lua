@@ -2,15 +2,7 @@
 return {
 	"Bekaboo/dropbar.nvim",
 	lazy = false,
-	keys = {
-		{
-			"<leader>b",
-			function()
-				require("dropbar.api").pick()
-			end,
-			desc = "Pick breadcrumb",
-		},
-	},
+	keys = { { "<leader>b", function() require("dropbar.api").pick() end, desc = "Pick breadcrumb" } },
 	opts = {
 		bar = {
 			enable = function(buf, win)

@@ -27,15 +27,11 @@ return {
 		end
 
 		function Linemode:size_permissions()
-			if pane_w < SIZE_MIN_PANE_W then
-				return ""
-			end
+			if pane_w < SIZE_MIN_PANE_W then return "" end
 
 			local size = self._file:size()
 			local readable = size and ya.readable_size(size) or "-"
-			if pane_w < PERMS_MIN_PANE_W then
-				return readable
-			end
+			if pane_w < PERMS_MIN_PANE_W then return readable end
 
 			return string.format("%s %s", self._file.cha:perm() or "----------", readable)
 		end
@@ -43,9 +39,7 @@ return {
 		-- Status already knows its own width, so gate the built-in perm child directly.
 		local status_perm = Status.perm
 		function Status:perm()
-			if self._area.w < STATUS_PERMS_MIN_W then
-				return ""
-			end
+			if self._area.w < STATUS_PERMS_MIN_W then return "" end
 			return status_perm(self)
 		end
 	end,

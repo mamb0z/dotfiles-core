@@ -4,11 +4,7 @@
 local M = {}
 
 -- Finished NVIM rows have three highlighted columns per letter.
-local title = {
-	"█▀▄█ █▀█▀█▄█",
-	"█ ██ █ █ █▀█",
-	"▀ ▀ ▀ ▀▀▀▀ ▀",
-}
+local title = { "█▀▄█ █▀█▀█▄█", "█ ██ █ █ █▀█", "▀ ▀ ▀ ▀▀▀▀ ▀" }
 
 local function blend(fg, bg, alpha)
 	local function channel(shift)
@@ -18,9 +14,7 @@ local function blend(fg, bg, alpha)
 	return channel(16) + channel(8) + channel(0)
 end
 
-local function hex_fg(name)
-	return vim.api.nvim_get_hl(0, { name = name, link = false }).fg
-end
+local function hex_fg(name) return vim.api.nvim_get_hl(0, { name = name, link = false }).fg end
 
 -- Stops are neighbours on the colour wheel (teal -> green -> gold -> orange in
 -- gruvbox-like themes): blending two far-apart hues, like teal straight to
@@ -34,10 +28,8 @@ local shimmer_groups = {}
 -- One highlight per cell along the stops. Re-set on every render so a
 -- theme switch is picked up.
 local function gradient(count)
-	local stops = {}
-	for _, name in ipairs(GRADIENT_STOPS) do
-		table.insert(stops, hex_fg(name))
-	end
+	-- Colors the theme lacks are dropped here, which the length check below notices.
+	local stops = vim.iter(GRADIENT_STOPS):map(hex_fg):totable()
 	local groups = {}
 	shimmer_groups = {}
 	for i = 1, count do
@@ -69,20 +61,16 @@ local shimmer_timer
 
 local function dashboard_visible()
 	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-		if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "snacks_dashboard" then
-			return true
-		end
+		if vim.bo[vim.api.nvim_win_get_buf(win)].filetype == "snacks_dashboard" then return true end
 	end
 	return false
 end
 
 local function set_shown(entry, fg)
-	if entry.shown ~= fg then
-		entry.shown = fg
-		vim.api.nvim_set_hl(0, entry.group, { fg = fg, bold = true })
-		return true
-	end
-	return false
+	if entry.shown == fg then return false end
+	entry.shown = fg
+	vim.api.nvim_set_hl(0, entry.group, { fg = fg, bold = true })
+	return true
 end
 
 local function stop_shimmer()
@@ -100,18 +88,14 @@ end
 -- Runs only while a dashboard window is on screen; it stops itself once the
 -- dashboard is closed or hidden, and the next render starts it again.
 local function start_shimmer()
-	if shimmer_timer or vim.g.dashboard_header_shimmer == false then
-		return
-	end
+	if shimmer_timer or vim.g.dashboard_header_shimmer == false then return end
 	local started = vim.uv.now()
 	shimmer_timer = vim.uv.new_timer()
 	shimmer_timer:start(
 		0,
 		math.floor(1000 / SHIMMER.fps),
 		vim.schedule_wrap(function()
-			if not shimmer_timer then
-				return
-			end
+			if not shimmer_timer then return end
 			if vim.g.dashboard_header_shimmer == false or #shimmer_groups == 0 or not dashboard_visible() then
 				return stop_shimmer()
 			end
@@ -127,9 +111,7 @@ local function start_shimmer()
 				changed = set_shown(entry, k > 0 and blend(0xffffff, entry.fg, k) or entry.fg) or changed
 			end
 			-- Highlight changes only reach the screen on the next redraw.
-			if changed then
-				vim.api.nvim__redraw({ flush = true })
-			end
+			if changed then vim.api.nvim__redraw({ flush = true }) end
 		end)
 	)
 end
@@ -162,9 +144,7 @@ local function find_project_root()
 	end)
 	root = ok and root or Snacks.git.get_root(cwd)
 	-- The markers include Makefile etc., so a stray one in ~ must not make home a project.
-	if root and vim.fs.normalize(root) == vim.fs.normalize("~") then
-		return nil
-	end
+	if root and vim.fs.normalize(root) == vim.fs.normalize("~") then return nil end
 	return root
 end
 
@@ -175,9 +155,7 @@ local render
 function M.cwd_root()
 	if not render then
 		render = { root = find_project_root() }
-		vim.schedule(function()
-			render = nil
-		end)
+		vim.schedule(function() render = nil end)
 	end
 	return render.root
 end
@@ -203,12 +181,9 @@ function M.format_file(item, ctx)
 	local fname = vim.fn.fnamemodify(item.file, item.icon == "directory" and ":~" or ":~:.")
 	fname = ctx.width and #fname > ctx.width and vim.fn.pathshorten(fname) or fname
 	if #fname > ctx.width then
+		-- Keep the end of a long name, where the extension is.
 		local dir = vim.fn.fnamemodify(fname, ":h")
-		local file = vim.fn.fnamemodify(fname, ":t")
-		if dir and file then
-			file = file:sub(-(ctx.width - #dir - 2))
-			fname = dir .. "/…" .. file
-		end
+		fname = dir .. "/…" .. vim.fn.fnamemodify(fname, ":t"):sub(-(ctx.width - #dir - 2))
 	end
 	local dir, file = fname:match("^(.*)/(.+)$")
 	return dir and { { dir .. "/", hl = "dir" }, { file, hl = "file" } } or { { fname, hl = "file" } }

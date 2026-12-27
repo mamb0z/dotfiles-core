@@ -44,8 +44,6 @@ for index, name in ipairs(require("dotfiles.theme.palette").terminal_keys) do
 	vim.g["terminal_color_" .. (index - 1)] = p[name]
 end
 
-local inactive = theme.inactive
-
 -- Give syntax and plugin UI explicit roles beyond the base16 defaults.
 for name, spec in pairs({
 	-- Keep gutters quiet and distinguish floating surfaces from cursor and selection states.
@@ -56,12 +54,8 @@ for name, spec in pairs({
 	WinBar = { fg = theme.muted, bg = p.bg },
 	WinBarNC = { fg = comment, bg = p.bg },
 	WinSeparator = { fg = theme.border, bg = p.bg },
-	VertSplit = { link = "WinSeparator" },
 	CursorLine = { bg = theme.cursorline },
-	CursorColumn = { link = "CursorLine" },
 	LineNr = { fg = theme.muted, bg = p.bg },
-	LineNrAbove = { link = "LineNr" },
-	LineNrBelow = { link = "LineNr" },
 	CursorLineNr = { fg = accent, bg = theme.cursorline, bold = true },
 	-- Sticky-scroll headers read as a tinted band above the code, with a
 	-- border-coloured underline marking where the pinned block ends.
@@ -72,8 +66,6 @@ for name, spec in pairs({
 	SignColumn = { bg = p.bg },
 	FoldColumn = { fg = theme.muted, bg = p.bg },
 	NonText = { fg = theme.guide },
-	Whitespace = { link = "NonText" },
-	SpecialKey = { link = "NonText" },
 	EndOfBuffer = { fg = p.bg },
 	-- Background only, so syntax colors still show through the selection.
 	Visual = { bg = theme.selection },
@@ -84,10 +76,7 @@ for name, spec in pairs({
 	-- visual-whitespace.nvim's group; its overlay replaces the cell, so it
 	-- carries the selection background itself.
 	VisualNonText = { fg = blend(comment, theme.selection, 0.5), bg = theme.selection },
-	Pmenu = { link = "NormalFloat" },
-	PmenuSel = { link = "VisualSolid" },
 	PmenuThumb = { bg = theme.border },
-	QuickFixLine = { link = "VisualSolid" },
 	MatchParen = { fg = accent, bg = theme.surface_high, bold = true },
 	-- Keep comments upright so GUI and terminal renderers use a consistent shape.
 	Comment = { fg = comment, italic = false },
@@ -99,38 +88,19 @@ for name, spec in pairs({
 	["@variable"] = { fg = syntax.red },
 	["@variable.builtin"] = { fg = syntax.magenta },
 	["@property"] = { fg = syntax.cyan },
-	["@variable.member"] = { link = "@property" },
 	["@variable.parameter"] = { fg = syntax.yellow },
 	["@function"] = { fg = syntax.blue },
-	["@function.method"] = { link = "@function" },
 	["@type"] = { fg = syntax.yellow },
 	["@module"] = { fg = syntax.cyan },
-	["@lsp.type.variable"] = { link = "@variable" },
-	["@lsp.type.property"] = { link = "@property" },
-	["@lsp.type.parameter"] = { link = "@variable.parameter" },
-	["@lsp.type.function"] = { link = "@function" },
-	["@lsp.type.method"] = { link = "@function.method" },
-	["@lsp.type.class"] = { link = "@type" },
-	["@lsp.type.interface"] = { link = "@type" },
-	["@lsp.type.struct"] = { link = "@type" },
-	["@lsp.type.enum"] = { link = "@type" },
-	["@lsp.type.namespace"] = { link = "@module" },
 	["@punctuation.bracket"] = { fg = theme.muted },
 	["@punctuation.delimiter"] = { fg = theme.muted },
 	Operator = { fg = theme.muted },
 
 	-- Plugin defaults inherit these shared surfaces, borders, and selected-row colors.
-	BlinkCmpMenuBorder = { link = "FloatBorder" },
-	BlinkCmpDocBorder = { link = "FloatBorder" },
-	BlinkCmpSignatureHelpBorder = { link = "FloatBorder" },
 	BlinkCmpDocSeparator = { fg = theme.border, bg = theme.surface },
 	-- Pickers also host the docked explorer, which should not become a bright slab.
 	-- Snacks maps NormalFloat to the bare prefix, not SnacksPickerNormal.
 	SnacksPicker = { fg = p.fg, bg = p.bg },
-	SnacksPickerInput = { link = "SnacksPicker" },
-	SnacksPickerList = { link = "SnacksPicker" },
-	SnacksPickerPreview = { link = "SnacksPicker" },
-	SnacksPickerBox = { link = "SnacksPicker" },
 	SnacksPickerBorder = { fg = theme.guide, bg = p.bg },
 	SnacksPickerTree = { fg = theme.guide },
 	SnacksPickerDirectory = { fg = p.fg },
@@ -140,7 +110,6 @@ for name, spec in pairs({
 	SnacksPickerTitle = { fg = theme.muted, bg = p.bg },
 	SnacksIndent = { fg = theme.guide },
 	SnacksIndentScope = { fg = theme.border },
-	DapUIFloatBorder = { link = "FloatBorder" },
 	-- FFF's panes and border share the editor background instead of the raised float surface.
 	DotfilesPickerNormal = { fg = p.fg, bg = p.bg },
 	DotfilesPickerBorder = { fg = theme.border, bg = p.bg },
@@ -149,8 +118,7 @@ for name, spec in pairs({
 
 	AerialClassIcon = { fg = syntax.yellow },
 	AerialFunctionIcon = { fg = syntax.blue },
-	AerialGuide = { fg = inactive },
-	AerialLine = { link = "VisualSolid" },
+	AerialGuide = { fg = theme.guide },
 	AerialMethodIcon = { fg = syntax.blue },
 	AerialVariableIcon = { fg = syntax.cyan },
 
@@ -167,7 +135,6 @@ for name, spec in pairs({
 	SnacksDashboardSpecial = { fg = syntax.magenta },
 	-- Keep directory paths readable without overriding the picker background.
 	SnacksPickerDir = { fg = p.fg },
-	SnacksPickerListCursorLine = { link = "VisualSolid" },
 	-- Match colors distinguish project results without changing their font weight.
 	SnacksPickerMatch = { fg = syntax.yellow, bold = false },
 	SnacksPickerBold = { fg = p.fg, bold = false },
@@ -180,18 +147,13 @@ for name, spec in pairs({
 	-- a foreground with no background survives whatever the cursorline paints.
 	SnacksPickerSearch = { fg = syntax.yellow, bold = true },
 
-	TodoBgFIX = { fg = theme.accent_foregrounds.replace, bg = syntax.red, bold = true },
-	TodoBgNOTE = { fg = theme.accent_foregrounds.terminal, bg = syntax.cyan, bold = true },
-	TodoBgTODO = {
-		fg = require("dotfiles.theme.palette").ensure_contrast(p.bg, syntax.blue, 4.5),
-		bg = syntax.blue,
-		bold = true,
-	},
-	TodoBgWARN = { fg = theme.accent_foregrounds.command, bg = syntax.yellow, bold = true },
-	TodoFgFIX = { fg = syntax.red, bold = true },
-	TodoFgNOTE = { fg = syntax.cyan, bold = true },
-	TodoFgTODO = { fg = syntax.blue, bold = true },
-	TodoFgWARN = { fg = syntax.yellow, bold = true },
+	-- Tinted diff backgrounds communicate changes without replacing syntax colors.
+	DiffAdd = { bg = blend(syntax.green, p.bg, 0.12) },
+	DiffChange = { bg = blend(syntax.blue, p.bg, 0.10) },
+	DiffDelete = { fg = syntax.red, bg = blend(syntax.red, p.bg, 0.12) },
+	DiffText = { bg = blend(syntax.blue, p.bg, 0.25), bold = true },
+	Search = { fg = theme.accent_foregrounds.command, bg = syntax.yellow },
+	IncSearch = { fg = theme.accent_foregrounds.normal, bg = accent, bold = true },
 }) do
 	vim.api.nvim_set_hl(0, name, spec)
 end
@@ -210,17 +172,40 @@ for severity, color in pairs({
 	vim.api.nvim_set_hl(0, "DiagnosticVirtualText" .. severity, { fg = color })
 	vim.api.nvim_set_hl(0, "DiagnosticUnderline" .. severity, { undercurl = true, sp = color })
 end
-vim.api.nvim_set_hl(0, "WarningMsg", { link = "DiagnosticWarn" })
 
--- Tinted diff backgrounds communicate changes without replacing syntax colors.
-for name, spec in pairs({
-	DiffAdd = { bg = blend(syntax.green, p.bg, 0.12) },
-	DiffChange = { bg = blend(syntax.blue, p.bg, 0.10) },
-	DiffDelete = { fg = syntax.red, bg = blend(syntax.red, p.bg, 0.12) },
-	DiffText = { bg = blend(syntax.blue, p.bg, 0.25), bold = true },
-	Search = { fg = theme.accent_foregrounds.command, bg = syntax.yellow },
-	IncSearch = { fg = theme.accent_foregrounds.normal, bg = accent, bold = true },
-	CurSearch = { link = "IncSearch" },
+-- Groups that share a surface, border or selection follow one owner.
+for target, names in pairs({
+	WinSeparator = { "VertSplit" },
+	CursorLine = { "CursorColumn" },
+	LineNr = { "LineNrAbove", "LineNrBelow" },
+	NonText = { "Whitespace", "SpecialKey" },
+	NormalFloat = { "Pmenu" },
+	VisualSolid = { "PmenuSel", "QuickFixLine", "AerialLine", "SnacksPickerListCursorLine" },
+	["@property"] = { "@variable.member", "@lsp.type.property" },
+	["@function"] = { "@function.method", "@lsp.type.function" },
+	["@variable"] = { "@lsp.type.variable" },
+	["@variable.parameter"] = { "@lsp.type.parameter" },
+	["@function.method"] = { "@lsp.type.method" },
+	["@type"] = { "@lsp.type.class", "@lsp.type.interface", "@lsp.type.struct", "@lsp.type.enum" },
+	["@module"] = { "@lsp.type.namespace" },
+	FloatBorder = { "BlinkCmpMenuBorder", "BlinkCmpDocBorder", "BlinkCmpSignatureHelpBorder", "DapUIFloatBorder" },
+	SnacksPicker = { "SnacksPickerInput", "SnacksPickerList", "SnacksPickerPreview", "SnacksPickerBox" },
+	IncSearch = { "CurSearch" },
+	DiagnosticWarn = { "WarningMsg" },
 }) do
-	vim.api.nvim_set_hl(0, name, spec)
+	for _, name in ipairs(names) do
+		vim.api.nvim_set_hl(0, name, { link = target })
+	end
+end
+
+-- Each todo keyword shows as a filled badge and as colored text.
+local todo_fg = require("dotfiles.theme.palette").ensure_contrast(p.bg, syntax.blue, 4.5)
+for keyword, colors in pairs({
+	FIX = { theme.accent_foregrounds.replace, syntax.red },
+	NOTE = { theme.accent_foregrounds.terminal, syntax.cyan },
+	TODO = { todo_fg, syntax.blue },
+	WARN = { theme.accent_foregrounds.command, syntax.yellow },
+}) do
+	vim.api.nvim_set_hl(0, "TodoBg" .. keyword, { fg = colors[1], bg = colors[2], bold = true })
+	vim.api.nvim_set_hl(0, "TodoFg" .. keyword, { fg = colors[2], bold = true })
 end

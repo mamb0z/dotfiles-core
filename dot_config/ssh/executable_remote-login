@@ -20,9 +20,7 @@
 if [ "$(uname -s)" = Linux ] && command -v tmux >/dev/null 2>&1; then
   # -A: attach to `main` if it exists, create it otherwise. This is the whole
   # point of remote-side tmux — the session survives a dropped connection.
-  if tmux -u new-session -A -s main; then
-    exit 0
-  fi
+  if tmux -u new-session -A -s main; then exit 0; fi
   printf 'kitty-remote-login: tmux failed to start, falling back to a login shell\n' >&2
 fi
 
@@ -71,9 +69,8 @@ if [ -n "$si_dir" ]; then
   KITTY_SHELL_INTEGRATION="${KITTY_SSH_KSI:-enabled}"
   export KITTY_SHELL_INTEGRATION
   unset KITTY_SSH_KSI
-fi
 
-if [ -n "$si_dir" ]; then
+  # The same directory also holds the startup files each shell needs.
   case "$(basename "$real_shell")" in
     zsh)
       zdotdir="$ZDOTDIR"

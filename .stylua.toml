@@ -8,7 +8,8 @@ indent_type = "Tabs"
 indent_width = 4
 quote_style = "AutoPreferDouble"
 call_parentheses = "Always"
-collapse_simple_statement = "Never"
+# Short guards and callbacks stay on one line, so files show logic rather than scaffolding.
+collapse_simple_statement = "Always"
 
 [sort_requires]
 enabled = false

@@ -87,10 +87,7 @@ if command -v tmux &>/dev/null; then
   # $1 is the Kitty window id of the unused shell it covers, if any.
   tmux-picker() {
     local covered=$1
-    [[ -z "$TMUX" ]] || {
-      print -u2 "tmux-picker: already inside tmux"
-      return 1
-    }
+    [[ -z "$TMUX" ]] || { print -u2 "tmux-picker: already inside tmux"; return 1; }
 
     # Merely opening the standalone picker should leave detached sessions running.
     while true; do
@@ -159,10 +156,7 @@ if command -v tmux &>/dev/null; then
       # Extract session name (everything before the first colon)
       local session_name="${choice%%:*}"
 
-      if [[ "$picker_key" == "d" ]]; then
-        tmux kill-session -t "$session_name" 2>/dev/null
-        continue
-      fi
+      if [[ "$picker_key" == "d" ]]; then tmux kill-session -t "$session_name" 2>/dev/null; continue; fi
 
       # Closing the last pane ends the session, so close this window as well.
       # Detaching leaves it running and loops back to the selector.
@@ -171,7 +165,5 @@ if command -v tmux &>/dev/null; then
   }
 
   # Store HOME in pane-specific option so status bar can read it
-  if [[ -n "$TMUX" ]]; then
-    tmux set-option -p @pane_home "$HOME"
-  fi
+  if [[ -n "$TMUX" ]]; then tmux set-option -p @pane_home "$HOME"; fi
 fi

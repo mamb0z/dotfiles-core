@@ -22,18 +22,12 @@ fi
 yazi_config="${XDG_CONFIG_HOME:-$HOME/.config}/yazi"
 manifest="${yazi_config}/package.toml"
 
-if [[ ! -f "$manifest" ]]; then
-	warn_log "yazi" "No Yazi package manifest at ${manifest}"
-	exit 0
-fi
+if [[ ! -f "$manifest" ]]; then warn_log "yazi" "No Yazi package manifest at ${manifest}"; exit 0; fi
 
 typeset -a declared missing
 declared=(${(f)"$(sed -n 's/^[[:space:]]*use[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest")"})
 
-if ((${#declared} == 0)); then
-	debug_log "yazi" "No packages declared in ${manifest}"
-	exit 0
-fi
+if ((${#declared} == 0)); then debug_log "yazi" "No packages declared in ${manifest}"; exit 0; fi
 
 # `use = "owner/repo:name"` deploys as <name>.yazi, `use = "owner/repo"` as
 # <repo>.yazi. Keep checking both package directories so the installer remains
@@ -55,10 +49,7 @@ fi
 
 info_log "yazi" "Installing ${#missing} missing Yazi packages: ${(j: :)missing}"
 
-if ! output=$(ya pkg install 2>&1); then
-	warn_log "yazi" "ya pkg install failed: ${output}"
-	exit 0
-fi
+if ! output=$(ya pkg install 2>&1); then warn_log "yazi" "ya pkg install failed: ${output}"; exit 0; fi
 
 debug_log "yazi" "${output}"
 info_log "yazi" "Yazi package install complete"

@@ -1,15 +1,11 @@
 -- Select the clicked item without entering the list. Snacks opens files
 -- from its selection, even when another window has keyboard focus.
 local explorer_click = vim.schedule_wrap(function(picker, row)
-	if picker.closed or row == 0 then
-		return
-	end
+	if picker.closed or row == 0 then return end
 	local list = picker.list
 	local idx = list:row2idx(row)
 	local item = list:get(idx)
-	if not item then
-		return
-	end
+	if not item then return end
 	if picker.input.filter.meta.searching then
 		-- Reveal the search hit without Snacks focusing the tree.
 		picker.input:set("", "")
@@ -59,9 +55,7 @@ local function setup_explorer_mouse()
 				if old and vim.api.nvim_win_is_valid(old) then
 					vim.api.nvim__redraw({ win = old, range = { previous - 1, previous } })
 				end
-				if win then
-					vim.api.nvim__redraw({ win = win, range = { line - 1, line } })
-				end
+				if win then vim.api.nvim__redraw({ win = win, range = { line - 1, line } }) end
 			end
 			return
 		end
@@ -72,16 +66,12 @@ local function setup_explorer_mouse()
 			held = picker and mouse.winid == picker.list.win.win and picker
 			row = key == vim.keycode("<LeftMouse>") and mouse.line
 		end
-		if not held or not event then
-			return
-		end
+		if not held or not event then return end
 		if event == "LeftDrag" then
 			row = nil
 		elseif event == "LeftRelease" then
 			local mouse = vim.fn.getmousepos()
-			if mouse.winid == held.list.win.win and mouse.line == row then
-				explorer_click(held, row)
-			end
+			if mouse.winid == held.list.win.win and mouse.line == row then explorer_click(held, row) end
 			held = nil
 		end
 		return ""
@@ -96,9 +86,7 @@ return {
 		setup_explorer_mouse()
 		vim.api.nvim_create_autocmd("BufWinEnter", {
 			callback = function(event)
-				if vim.bo[event.buf].filetype ~= "snacks_picker_input" then
-					return
-				end
+				if vim.bo[event.buf].filetype ~= "snacks_picker_input" then return end
 
 				-- Picker windows inherit line numbers before Snacks applies its minimal style.
 				vim.wo.number = false
@@ -109,12 +97,10 @@ return {
 		-- Snacks uses its filetype as the persistent scratch extension. Keep
 		-- the files as .md, then normalize the buffer to Neovim's canonical
 		-- markdown filetype when it opens.
-		vim.api.nvim_create_autocmd("FileType", {
-			pattern = "md",
-			callback = function(event)
-				vim.bo[event.buf].filetype = "markdown"
-			end,
-		})
+		vim.api.nvim_create_autocmd(
+			"FileType",
+			{ pattern = "md", callback = function(event) vim.bo[event.buf].filetype = "markdown" end }
+		)
 
 		-- The dashboard is a menu, so hide the block cursor Snacks parks on the
 		-- selected key. A cursor highlight with blend=100 makes the TUI hide the
@@ -132,18 +118,16 @@ return {
 			local present = current:find(hidden_cursor, 1, true) ~= nil
 			-- Re-set even when the entry is already in guicursor: a colorscheme
 			-- switch on the dashboard clears the group while the entry stays.
-			if hide then
-				vim.api.nvim_set_hl(0, "DashboardHiddenCursor", { blend = 100, nocombine = true })
-			end
+			if hide then vim.api.nvim_set_hl(0, "DashboardHiddenCursor", { blend = 100, nocombine = true }) end
 			if hide ~= present then
 				vim.o.guicursor = hide and current .. hidden_cursor or current:gsub(vim.pesc(hidden_cursor), "")
 			end
 		end
 		-- ColorScheme too, so `:colorscheme` run from the dashboard re-hides it.
-		vim.api.nvim_create_autocmd({ "BufEnter", "ColorScheme" }, {
-			desc = "Hide the cursor only while the dashboard is focused",
-			callback = sync_dashboard_cursor,
-		})
+		vim.api.nvim_create_autocmd(
+			{ "BufEnter", "ColorScheme" },
+			{ desc = "Hide the cursor only while the dashboard is focused", callback = sync_dashboard_cursor }
+		)
 		-- Snacks sets the dashboard filetype under eventignore=all, after the
 		-- buffer is already entered, so neither FileType nor that first BufEnter
 		-- sees it; its own Opened event covers the first show.
@@ -157,9 +141,7 @@ return {
 		-- on the dashboard fires no BufEnter. Check once the float is gone.
 		vim.api.nvim_create_autocmd("TermClose", {
 			desc = "Hide the cursor when a terminal closes back onto the dashboard",
-			callback = function()
-				vim.schedule(sync_dashboard_cursor)
-			end,
+			callback = function() vim.schedule(sync_dashboard_cursor) end,
 		})
 	end,
 	---@type snacks.Config
@@ -174,41 +156,21 @@ return {
 			end,
 			timeout = 1500,
 			width = { min = 10, max = 0.4 },
-			icons = {
-				trace = "✎ ",
-			},
+			icons = { trace = "✎ " },
 		},
 		dashboard = {
 			enabled = not vim.g.nvim_preview,
 			-- Recent Files rows read relative to the cwd.
 			formats = {
-				file = function(item, ctx)
-					return require("dotfiles.ui.dashboard_header").format_file(item, ctx)
-				end,
+				file = function(item, ctx) return require("dotfiles.ui.dashboard_header").format_file(item, ctx) end,
 			},
 			-- The home view lives in ui/dashboard.lua; Snacks resolves this function
 			-- on every render, so the project list stays current.
 			-- Snacks drops pane 2 below the keys when the window is too narrow.
-			sections = {
-				function()
-					return require("dotfiles.ui.dashboard").sections()
-				end,
-			},
+			sections = { function() return require("dotfiles.ui.dashboard").sections() end },
 		},
-		explorer = {
-			enabled = not vim.g.nvim_preview,
-			replace_netrw = false,
-		},
-		indent = {
-			enabled = true,
-
-			animate = {
-				style = "up",
-				duration = {
-					total = 15,
-				},
-			},
-		},
+		explorer = { enabled = not vim.g.nvim_preview, replace_netrw = false },
+		indent = { enabled = true, animate = { style = "up", duration = { total = 15 } } },
 		input = { enabled = true },
 		picker = {
 			enabled = true,
@@ -267,17 +229,11 @@ return {
 					format = function(item, picker)
 						local ret = Snacks.picker.format.file(item, picker)
 						for _, chunk in ipairs(ret) do
-							if chunk[2] == "SnacksPickerTree" then
-								chunk[1] = chunk[1]:gsub("  ", " ")
-							end
+							if chunk[2] == "SnacksPickerTree" then chunk[1] = chunk[1]:gsub("  ", " ") end
 						end
 						return ret
 					end,
-					actions = {
-						close_explorer = function()
-							require("dotfiles.ui.explorer").close()
-						end,
-					},
+					actions = { close_explorer = function() require("dotfiles.ui.explorer").close() end },
 					win = {
 						list = {
 							keys = {
@@ -340,10 +296,7 @@ return {
 		-- Replaces neoscroll: Snacks animates every scroll (<C-u>/<C-d>,
 		-- <C-b>/<C-f>, zz/zt/zb, the <C-e>/<C-y> maps in keymaps/init.lua)
 		-- without per-key mappings. It leaves mouse-wheel scrolls unanimated.
-		scroll = {
-			enabled = true,
-			animate = { duration = { step = 10, total = 150 }, easing = "inOutSine" },
-		},
+		scroll = { enabled = true, animate = { duration = { step = 10, total = 150 }, easing = "inOutSine" } },
 		-- Scratch notes are persisted as ordinary files. Mark their buffers so
 		-- project-aware features do not treat Snacks' storage directory as the
 		-- active project when a scratch window receives focus.
@@ -360,12 +313,8 @@ return {
 		-- buffer keeps its normal highlighting inside the zen column.
 		-- `toggles` merges, so git_signs and mini_diff_signs stay hidden as
 		-- upstream has them.
-		zen = {
-			toggles = { dim = false },
-		},
+		zen = { toggles = { dim = false } },
 	},
 	-- A function, so importing this spec never loads the key data.
-	keys = function()
-		return require("dotfiles.keymaps.specs").snacks
-	end,
+	keys = function() return require("dotfiles.keymaps.specs").snacks end,
 }

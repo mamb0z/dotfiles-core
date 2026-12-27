@@ -12,26 +12,16 @@
 local LINES_CAP = 2 * 1024 * 1024
 
 local function candidate(file)
-	if not file then
-		return nil
-	end
+	if not file then return nil end
 
 	-- `cha` follows symlinks, so only resolved regular files are safe and meaningful to count.
 	local perm = file.cha:perm()
-	if not perm or perm:sub(1, 1) ~= "-" then
-		return nil
-	end
+	if not perm or perm:sub(1, 1) ~= "-" then return nil end
 
 	local len = file.cha.len or 0
-	if len > LINES_CAP then
-		return nil
-	end
+	if len > LINES_CAP then return nil end
 
-	return {
-		path = tostring(file.url),
-		len = len,
-		mtime = file.cha.mtime,
-	}
+	return { path = tostring(file.url), len = len, mtime = file.cha.mtime }
 end
 
 -- Cached counts carry the size and mtime they were taken at, so an edited file
@@ -50,9 +40,7 @@ return {
 		Status:children_add(function(self)
 			local item = candidate(self._current.hovered)
 			local entry = item and st.counts[item.path]
-			if not entry or entry.len ~= item.len or entry.mtime ~= item.mtime then
-				return ""
-			end
+			if not entry or entry.len ~= item.len or entry.mtime ~= item.mtime then return "" end
 
 			return ui.Line({ ui.Span(string.format(" %dL", entry.lines)):fg("darkgray") })
 		end, 2500, Status.LEFT)
@@ -69,9 +57,7 @@ return {
 					local output = Command("grep"):arg({ "-Ic", "", "--", item.path }):output()
 					lines = output and output.status.success and tonumber(output.stdout) or nil
 				end
-				if lines then
-					counts[item.path] = { lines = lines, len = item.len, mtime = item.mtime }
-				end
+				if lines then counts[item.path] = { lines = lines, len = item.len, mtime = item.mtime } end
 			end
 		end
 

@@ -17,9 +17,7 @@ typeset -gi _DOTFILES_ONESHOT=0
 
 # Homebrew (prepend so brew tools win over the system versions)
 export HOMEBREW_NO_ENV_HINTS=1
-if [[ -x "$HOMEBREW_PREFIX/bin/brew" ]]; then
-  eval "$("$HOMEBREW_PREFIX/bin/brew" shellenv)"
-fi
+if [[ -x "$HOMEBREW_PREFIX/bin/brew" ]]; then eval "$("$HOMEBREW_PREFIX/bin/brew" shellenv)"; fi
 
 export XDG_CONFIG_HOME="$HOME/.config"
 typeset -U path
@@ -142,6 +140,4 @@ export MANPAGER="sh -c 'col -bx | bat -l man -p --paging=always'"
 # Neovim's betterTerm (plugins/betterterm.lua) hands its terminal a project
 # root, which is why the old unconditional version had to exempt $NVIM; a test
 # for `/` excludes it on its own.
-if [[ $PWD == / ]]; then
-  builtin cd "$HOME"
-fi
+if [[ $PWD == / ]]; then builtin cd "$HOME"; fi

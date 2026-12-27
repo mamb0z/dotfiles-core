@@ -10,15 +10,10 @@ bind C-a send-prefix
 bind c new-window -c "#{pane_current_path}"                          # ROpt+c: new window
 bind \; previous-window                                              # ROpt+;: previous window
 bind "'" next-window                                                 # ROpt+': next window
-bind 1 select-window -t :=1                                          # ROpt+1: window 1
-bind 2 select-window -t :=2                                          # ROpt+2: window 2
-bind 3 select-window -t :=3                                          # ROpt+3: window 3
-bind 4 select-window -t :=4                                          # ROpt+4: window 4
-bind 5 select-window -t :=5                                          # ROpt+5: window 5
-bind 6 select-window -t :=6                                          # ROpt+6: window 6
-bind 7 select-window -t :=7                                          # ROpt+7: window 7
-bind 8 select-window -t :=8                                          # ROpt+8: window 8
-bind 9 select-window -t :=9                                          # ROpt+9: window 9
+{{- /* Written once here; every number still gets its own binding in the rendered file. */}}
+{{- range $n := untilStep 1 10 1 }}
+bind {{ $n }} select-window -t :={{ $n }}                                          # ROpt+{{ $n }}: window {{ $n }}
+{{- end }}
 
 # Pane management (h/j/k/l defined below)
 # Kitty sends this for Ctrl+W. It skips the y/n prompt of the stock `x` binding
@@ -48,15 +43,10 @@ bind d detach-client                                                 # ROpt+d: d
 bind s choose-session -Z                                             # ROpt+s: choose session
 
 # Session switching by number (Shift+ROpt+1-9 via Karabiner sends prefix + shift+num)
-bind '!' switch-client -t 1
-bind '@' switch-client -t 2
-bind '#' switch-client -t 3
-bind '$' switch-client -t 4
-bind '%' switch-client -t 5
-bind '^' switch-client -t 6
-bind '&' switch-client -t 7
-bind '*' switch-client -t 8
-bind '(' switch-client -t 9
+{{- /* The shifted number row, in order, picks sessions 1 to 9. */}}
+{{- range $i, $key := splitList " " "! @ # $ % ^ & * (" }}
+bind '{{ $key }}' switch-client -t {{ add $i 1 }}
+{{- end }}
 # Shift+ROpt+c: new session, named at the prompt. Accepting the prompt empty
 # falls back to the old MEX numbering; Escape cancels without creating one.
 bind C command-prompt -p "new session:" "run-shell '{{ .chezmoi.targetFile | dir }}/new-session.py \"%1\"'"
@@ -103,13 +93,10 @@ set -g status-right-length 100
 set -g status-interval 15
 set -g status-right ' #S#{?@ssh_host, | #{@ssh_host},} '
 set -g display-time 1000
-set-hook -gu after-select-window
-set-hook -gu after-new-session
-set-hook -gu after-new-window
-set-hook -gu after-split-window
-set-hook -gu after-kill-pane
-set-hook -gu client-resized
-set-hook -gu client-focus-in
+{{- /* One line per hook that an older config may have left on a running server. */}}
+{{- range list "after-select-window" "after-new-session" "after-new-window" "after-split-window" "after-kill-pane" "client-resized" "client-focus-in" }}
+set-hook -gu {{ . }}
+{{- end }}
 
 # Source current theme (updated by theme.zsh to persist across tmux reloads)
 run-shell 'tmux source-file ~/.config/tmux/themes/current.conf 2>/dev/null'

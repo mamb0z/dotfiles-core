@@ -11,9 +11,7 @@ return {
 		"stevearc/conform.nvim",
 		event = "BufWritePre",
 		-- A function, so importing this spec never loads the key data.
-		keys = function()
-			return require("dotfiles.keymaps.specs").conform
-		end,
+		keys = function() return require("dotfiles.keymaps.specs").conform end,
 		cmd = "ConformInfo",
 		opts = {
 			formatters_by_ft = {
@@ -44,19 +42,13 @@ return {
 			},
 			format_on_save = function(bufnr)
 				-- Manual formatting remains available while automatic formatting is paused.
-				if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
-					return
-				end
+				if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then return end
 				local bufname = vim.api.nvim_buf_get_name(bufnr)
 				-- Skip files larger than 1MB
 				local ok, stats = pcall(vim.uv.fs_stat, bufname)
-				if ok and stats and stats.size > 1024 * 1024 then
-					return
-				end
+				if ok and stats and stats.size > 1024 * 1024 then return end
 				-- Skip generated/minified files
-				if bufname:match("%.min%.") or bufname:match("/generated/") or bufname:match("%.lock$") then
-					return
-				end
+				if bufname:match("%.min%.") or bufname:match("/generated/") or bufname:match("%.lock$") then return end
 				-- Long enough for a cold prettier when the daemon is absent; fast
 				-- formatters finish well inside it either way.
 				return { timeout_ms = 1500, lsp_format = "fallback" }

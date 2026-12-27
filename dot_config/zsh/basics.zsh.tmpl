@@ -24,9 +24,6 @@ _clear_zsh_screen() {
   zle -R
 }
 zle -N _clear_zsh_screen
-bindkey -M emacs '^L' _clear_zsh_screen
-bindkey -M viins '^L' _clear_zsh_screen
-bindkey -M vicmd '^L' _clear_zsh_screen
 
 # Let ZLE receive Ctrl+C while editing, then restore the terminal interrupt
 # character before a command runs so foreground processes still receive SIGINT.
@@ -44,9 +41,10 @@ _zle_disable_intr() { stty intr undef < /dev/tty }
 _zle_restore_intr() { stty intr '^C' < /dev/tty }
 
 zle -N _clear_zsh_line
-bindkey -M emacs '^C' _clear_zsh_line
-bindkey -M viins '^C' _clear_zsh_line
-bindkey -M vicmd '^C' _clear_zsh_line
+# Ctrl+L and Ctrl+C clear the prompt in every keymap.
+bindkey -M emacs '^L' _clear_zsh_screen '^C' _clear_zsh_line
+bindkey -M viins '^L' _clear_zsh_screen '^C' _clear_zsh_line
+bindkey -M vicmd '^L' _clear_zsh_screen '^C' _clear_zsh_line
 
 autoload -Uz add-zle-hook-widget
 add-zle-hook-widget line-init _zle_disable_intr
@@ -58,10 +56,8 @@ add-zle-hook-widget line-finish _zle_restore_intr
 # chord that works inside kitty, and ^X^E stays for every other terminal.
 autoload -Uz edit-command-line
 zle -N edit-command-line
-bindkey -M emacs '^Xe' edit-command-line
-bindkey -M emacs '^X^E' edit-command-line
-bindkey -M viins '^Xe' edit-command-line
-bindkey -M viins '^X^E' edit-command-line
+bindkey -M emacs '^Xe' edit-command-line '^X^E' edit-command-line
+bindkey -M viins '^Xe' edit-command-line '^X^E' edit-command-line
 
 # bat only pages/colors on interactive terminals, so pipes still get plain bytes
 alias cat='bat'
@@ -89,9 +85,7 @@ function up() {
   # search path for the whole function -- including the chpwd hooks `cd` fires
   # (zoxide, mise), which then fail with "command not found".
   local target=""
-  for ((i = 0; i < levels; i++)); do
-    target="../$target"
-  done
+  for ((i = 0; i < levels; i++)); do target="../$target"; done
   builtin cd "$target"
 }
 

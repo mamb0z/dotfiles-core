@@ -5,10 +5,5 @@ return {
 	-- Owner renamed from pradeepcodes1; keep in sync with the clone URL in init.lua.
 	"mamb0z/project-manager.nvim",
 	lazy = false,
-	dependencies = {
-		"rmagatti/auto-session",
-		"folke/snacks.nvim",
-		"dmtrKovalenko/fff",
-		"mikavilpas/yazi.nvim",
-	},
+	dependencies = { "rmagatti/auto-session", "folke/snacks.nvim", "dmtrKovalenko/fff", "mikavilpas/yazi.nvim" },
 }

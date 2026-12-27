@@ -76,9 +76,7 @@ _prompt_accept_line() {
   _prompt_current="$_prompt_active"
 }
 
-_prompt_preexec() {
-  _PROMPT_CMD_START=$SECONDS
-}
+_prompt_preexec() { _PROMPT_CMD_START=$SECONDS; }
 
 # Keys typed in a fresh tab before zsh is ready are echoed by the tty onto the
 # first line, then PROMPT_SP flags that partial line with `%`. ZLE still gets
@@ -133,14 +131,11 @@ if (( ! ${+_PROMPT_INITIALIZED} )); then
   add-zsh-hook precmd _prompt_clear_typeahead_echo
 
   # Use a separate widget instead of replacing canonical `accept-line`, which
-  # lets autosuggestions and future plugins keep their wrappers.
+  # lets autosuggestions and future plugins keep their wrappers. Enter and Ctrl+J share it.
   zle -N _prompt_accept_line
-  bindkey -M emacs '^M' _prompt_accept_line
-  bindkey -M emacs '^J' _prompt_accept_line
-  bindkey -M viins '^M' _prompt_accept_line
-  bindkey -M viins '^J' _prompt_accept_line
-  bindkey -M vicmd '^M' _prompt_accept_line
-  bindkey -M vicmd '^J' _prompt_accept_line
+  bindkey -M emacs '^M' _prompt_accept_line '^J' _prompt_accept_line
+  bindkey -M viins '^M' _prompt_accept_line '^J' _prompt_accept_line
+  bindkey -M vicmd '^M' _prompt_accept_line '^J' _prompt_accept_line
 
   PROMPT='${_prompt_current}'
   RPROMPT=''

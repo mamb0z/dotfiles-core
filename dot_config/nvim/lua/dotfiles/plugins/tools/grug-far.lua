@@ -5,9 +5,7 @@ return {
 	enabled = not vim.g.nvim_preview,
 	cmd = "GrugFar",
 	-- A function, so importing this spec never loads the key data.
-	keys = function()
-		return require("dotfiles.keymaps.specs").grug_far
-	end,
+	keys = function() return require("dotfiles.keymaps.specs").grug_far end,
 	opts = {
 		-- Unlisted and wiped once hidden, so a finished replace never lingers in
 		-- the buffer list or gets written into an auto-session.

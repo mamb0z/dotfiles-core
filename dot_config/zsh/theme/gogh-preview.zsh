@@ -22,58 +22,35 @@ record=$(jq -er --argjson index "$index" '
 values=("${(@f)record}")
 [[ ${#values} -eq 20 ]] || exit 1
 
-for color in "${values[@]:2}"; do
-  [[ "$color" =~ '^#[0-9A-Fa-f]{6}$' ]] || exit 1
-done
+for color in "${values[@]:2}"; do [[ "$color" =~ '^#[0-9A-Fa-f]{6}$' ]] || exit 1; done
 
-truecolor_fg() {
-  local color="${1#\#}"
-  printf '\e[38;2;%d;%d;%dm' \
-    "$((16#${color[1,2]}))" "$((16#${color[3,4]}))" "$((16#${color[5,6]}))"
+# 38 selects the foreground and 48 the background.
+truecolor() {
+  local color="${2#\#}"
+  printf '\e[%d;2;%d;%d;%dm' "$1" "$((16#${color[1,2]}))" "$((16#${color[3,4]}))" "$((16#${color[5,6]}))"
 }
 
-truecolor_bg() {
-  local color="${1#\#}"
-  printf '\e[48;2;%d;%d;%dm' \
-    "$((16#${color[1,2]}))" "$((16#${color[3,4]}))" "$((16#${color[5,6]}))"
-}
-
-swatch() {
-  truecolor_bg "$1"
-  printf '    '
-  printf '\e[0m '
-}
+paint() { truecolor 38 "$1"; print -rn -- "$2"; }
 
 printf '\e[1m%s\e[0m  %s\n' "$values[1]" "$values[2]"
 printf 'Gogh catalog · exact terminal palette\n\n'
 
-truecolor_bg "$values[3]"
-truecolor_fg "$values[4]"
-printf '  background / foreground  '
+truecolor 48 "$values[3]"
+paint "$values[4]" '  background / foreground  '
 printf '\e[0m  %s  %s\n\n' "$values[3]" "$values[4]"
 
-printf 'normal  '
-for color in "${values[@]:4:8}"; do
-  swatch "$color"
+for label offset in normal 4 bright 12; do
+  printf '%s  ' "$label"
+  for color in "${values[@]:$offset:8}"; do
+    truecolor 48 "$color"
+    printf '    \e[0m '
+  done
+  printf '\n        blk  red  grn  ylw  blu  mag  cyn  wht\n\n'
 done
-printf '\n        blk  red  grn  ylw  blu  mag  cyn  wht\n\n'
 
-printf 'bright  '
-for color in "${values[@]:12:8}"; do
-  swatch "$color"
-done
-printf '\n        blk  red  grn  ylw  blu  mag  cyn  wht\n\n'
-
-truecolor_fg "$values[7]"
-printf '~/code/project '
-truecolor_fg "$values[8]"
-printf 'main '
-truecolor_fg "$values[6]"
-printf '+2 '
-truecolor_fg "$values[5]"
-printf '!1\n'
-truecolor_fg "$values[9]"
-printf '❯ '
-truecolor_fg "$values[4]"
-printf 'git status\n'
-printf '\e[0m'
+paint "$values[7]" '~/code/project '
+paint "$values[8]" 'main '
+paint "$values[6]" '+2 '
+paint "$values[5]" $'!1\n'
+paint "$values[9]" '❯ '
+paint "$values[4]" $'git status\n\e[0m'

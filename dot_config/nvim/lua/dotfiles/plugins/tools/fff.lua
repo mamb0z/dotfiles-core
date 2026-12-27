@@ -12,21 +12,12 @@ local function move_half_page(direction)
 end
 
 -- Both prompt modes use the same overrides after FFF installs its preview keys.
-local page_keys = {
-	["<C-u>"] = function()
-		move_half_page("up")
-	end,
-	["<C-d>"] = function()
-		move_half_page("down")
-	end,
-}
+local page_keys = { ["<C-u>"] = function() move_half_page("up") end, ["<C-d>"] = function() move_half_page("down") end }
 
 -- Snacks pickers dim the editor with a blended black float behind them; give
 -- fff's pickers the same backdrop so <leader>ff/<leader>fg match the rest.
 local function open_backdrop(input_buf)
-	if not vim.o.termguicolors then
-		return
-	end
+	if not vim.o.termguicolors then return end
 	vim.api.nvim_set_hl(0, "DotfilesPickerBackdrop", { bg = "#000000" })
 	local buf = vim.api.nvim_create_buf(false, true)
 	vim.bo[buf].bufhidden = "wipe"
@@ -51,9 +42,7 @@ local function open_backdrop(input_buf)
 		buffer = input_buf,
 		once = true,
 		callback = function()
-			if vim.api.nvim_win_is_valid(win) then
-				vim.api.nvim_win_close(win, true)
-			end
+			if vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
 		end,
 	})
 end
@@ -63,17 +52,14 @@ return {
 	init = function()
 		-- fff creates a fresh fff_input prompt buffer each time a picker opens.
 		vim.api.nvim_create_autocmd("FileType", {
+
 			pattern = "fff_input",
 			group = vim.api.nvim_create_augroup("dotfiles_fff_backdrop", { clear = true }),
-			callback = function(args)
-				open_backdrop(args.buf)
-			end,
+			callback = function(args) open_backdrop(args.buf) end,
 		})
 	end,
 	enabled = not vim.g.nvim_preview,
-	build = function()
-		require("fff.download").download_or_build_binary()
-	end,
+	build = function() require("fff.download").download_or_build_binary() end,
 	config = function(_, opts)
 		require("fff").setup(opts)
 		-- Terminal icons cannot grow past one text row, so give them an extra
@@ -81,9 +67,7 @@ return {
 		-- keeps fff's own width and highlight offsets consistent.
 		local name_renderer = require("fff.picker_ui.file_name_renderer")
 		local build = name_renderer.build
-		name_renderer.build = function(item, ctx, icon)
-			return build(item, ctx, icon and (icon .. " "))
-		end
+		name_renderer.build = function(item, ctx, icon) return build(item, ctx, icon and (icon .. " ")) end
 	end,
 	opts = {
 		-- Keep the prompt recognizable without FFF's mascot glyph.
@@ -92,9 +76,7 @@ return {
 		-- fff start a home-directory scan before the first picker supplies the
 		-- resolved project root.
 		enable_home_dir_scanning = false,
-		layout = {
-			prompt_position = "top",
-		},
+		layout = { prompt_position = "top" },
 		-- File search is faster to scan with the full width reserved for results.
 		preview = { enabled = false },
 		keymaps = {
@@ -107,9 +89,7 @@ return {
 		-- Fff has no page-selection action, so provide the Snacks-style behavior
 		-- as prompt mappings applied after its built-in preview-scroll mappings.
 		mappings = { i = page_keys, n = page_keys },
-		git = {
-			status_text_color = true,
-		},
+		git = { status_text_color = true },
 		-- FFF's groups lose their foreground after our colorscheme reloads.
 		hl = {
 			-- Use the same background for the prompt, results, preview, and their borders.

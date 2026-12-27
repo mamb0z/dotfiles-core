@@ -1,5 +1,8 @@
 -- surface line provenance inline so routine blame checks need no separate view.
-local map = vim.keymap.set
+-- Every key here belongs to one buffer, so they share the same silent local options.
+local function map(bufnr, mode, lhs, rhs, desc, nowait)
+	vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc, nowait = nowait })
+end
 
 -- The <leader>h mode's heads, beside the gitsigns actions they drive. A
 -- which-key mode (ui/modal.lua) replaces the per-buffer Hydra: the heads act on
@@ -7,28 +10,10 @@ local map = vim.keymap.set
 local hunk_mode = require("dotfiles.ui.modal").new("<F35>", "Git hunks", function()
 	local gitsigns = require("gitsigns")
 	return {
-		{
-			"j",
-			function()
-				gitsigns.nav_hunk("next")
-			end,
-			desc = "next",
-		},
-		{
-			"k",
-			function()
-				gitsigns.nav_hunk("prev")
-			end,
-			desc = "previous",
-		},
+		{ "j", function() gitsigns.nav_hunk("next") end, desc = "next" },
+		{ "k", function() gitsigns.nav_hunk("prev") end, desc = "previous" },
 		{ "p", gitsigns.preview_hunk, desc = "preview" },
-		{
-			"b",
-			function()
-				gitsigns.blame_line({ full = true })
-			end,
-			desc = "blame",
-		},
+		{ "b", function() gitsigns.blame_line({ full = true }) end, desc = "blame" },
 		{ "s", gitsigns.stage_hunk, desc = "stage/unstage" },
 		{ "u", gitsigns.undo_stage_hunk, desc = "undo stage" },
 		{ "r", gitsigns.reset_hunk, desc = "reset" },
@@ -37,32 +22,28 @@ end)
 
 -- Buffer-local: these need the gitsigns handle, which only exists once
 -- gitsigns has attached to this buffer.
-local function attach_keys(bufnr, gitsigns)
-	local buf_opts = { buffer = bufnr, silent = true }
+local function attach_keys(bufnr)
+	local gitsigns = require("gitsigns")
 	-- Dispatch the shared prefix by tab so ordinary and CodeDiff buffers can coexist.
-	map("n", "<leader>h", function()
+	map(bufnr, "n", "<leader>h", function()
 		if vim.t.codediff_view then
 			require("dotfiles.ui.codediff").activate()
 		else
 			hunk_mode()
 		end
-	end, vim.tbl_extend("force", buf_opts, { desc = "Git / CodeDiff hunk navigation", nowait = true }))
+	end, "Git / CodeDiff hunk navigation", true)
 	for _, action in ipairs({
 		{ "hs", "stage_hunk", "Stage/unstage Git hunk" },
 		{ "hr", "reset_hunk", "Discard working-tree hunk changes" },
 	}) do
-		map("x", "<leader>" .. action[1], function()
+		map(bufnr, "x", "<leader>" .. action[1], function()
 			local first, last = vim.fn.line("v"), vim.fn.line(".")
 			gitsigns[action[2]]({ math.min(first, last), math.max(first, last) })
-		end, vim.tbl_extend("force", buf_opts, { desc = action[3] .. " (selection)" }))
+		end, action[3] .. " (selection)")
 	end
-	map("n", "]h", function()
-		gitsigns.nav_hunk("next")
-	end, vim.tbl_extend("force", buf_opts, { desc = "Next Git hunk" }))
-	map("n", "[h", function()
-		gitsigns.nav_hunk("prev")
-	end, vim.tbl_extend("force", buf_opts, { desc = "Previous Git hunk" }))
-	map("n", "<leader>gb", gitsigns.blame, vim.tbl_extend("force", buf_opts, { desc = "Blame current file" }))
+	map(bufnr, "n", "]h", function() gitsigns.nav_hunk("next") end, "Next Git hunk")
+	map(bufnr, "n", "[h", function() gitsigns.nav_hunk("prev") end, "Previous Git hunk")
+	map(bufnr, "n", "<leader>gb", gitsigns.blame, "Blame current file")
 end
 
 return {
@@ -81,15 +62,12 @@ return {
 					local function jump(flags)
 						return function()
 							for _ = 1, vim.v.count1 do
-								if vim.fn.search([[^\(┍\|╺\)]], flags) == 0 then
-									break
-								end
+								if vim.fn.search([[^\(┍\|╺\)]], flags) == 0 then break end
 							end
 						end
 					end
-					local opts = { buffer = args.buf, silent = true }
-					map("n", "j", jump("W"), vim.tbl_extend("force", opts, { desc = "Next blame commit" }))
-					map("n", "k", jump("bW"), vim.tbl_extend("force", opts, { desc = "Previous blame commit" }))
+					map(args.buf, "n", "j", jump("W"), "Next blame commit")
+					map(args.buf, "n", "k", jump("bW"), "Previous blame commit")
 				end,
 			})
 		end,
@@ -113,10 +91,7 @@ return {
 			},
 			current_line_blame = true,
 			current_line_blame_opts = { delay = 0 },
-			on_attach = function(bufnr)
-				-- The hunk mode is shared (see hunk_mode above); only the keys are per buffer.
-				attach_keys(bufnr, require("gitsigns"))
-			end,
+			on_attach = attach_keys,
 		},
 	},
 }

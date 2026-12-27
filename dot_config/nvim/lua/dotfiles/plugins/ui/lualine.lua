@@ -23,20 +23,14 @@ return {
 
 			local function is_lib_path(path)
 				for _, pattern in ipairs(lib_patterns) do
-					if path:match(pattern) then
-						return true
-					end
+					if path:match(pattern) then return true end
 				end
 				return false
 			end
 
-			local function is_agent()
-				return vim.bo.filetype == "sidekick_terminal"
-			end
+			local function is_agent() return vim.bo.filetype == "sidekick_terminal" end
 
-			local function not_agent()
-				return not is_agent()
-			end
+			local function not_agent() return not is_agent() end
 
 			local function smart_path()
 				-- A chat has no file, so say which agent it is and the project it works in.
@@ -50,14 +44,10 @@ return {
 					local command = path:match("^term://.-//%d+:(%S+)")
 					return command and vim.fs.basename(command) or "terminal"
 				end
-				if path == "" then
-					return ""
-				end
+				if path == "" then return "" end
 
 				-- Show readable filenames instead of CodeDiff's encoded revision-buffer URIs.
-				if vim.startswith(path, "codediff://") then
-					return vim.fn.expand("%:t")
-				end
+				if vim.startswith(path, "codediff://") then return vim.fn.expand("%:t") end
 
 				if jdt.is_jdt(path) then
 					local fqcn = jdt.fqcn(path)
@@ -76,9 +66,7 @@ return {
 
 				-- A real file outside the project root and outside any known
 				-- dependency cache wandered in from somewhere else entirely.
-				if vim.bo.buftype == "" and not is_lib_path(normalized) then
-					return "↗ " .. label
-				end
+				if vim.bo.buftype == "" and not is_lib_path(normalized) then return "↗ " .. label end
 
 				return label
 			end
@@ -106,9 +94,7 @@ return {
 							{
 								"mode",
 								-- No Hydra badge any more: the which-key modes show their own popup.
-								fmt = function(str)
-									return str:sub(1, 1)
-								end,
+								fmt = function(str) return str:sub(1, 1) end,
 							},
 						},
 						lualine_b = vim.g.nvim_preview and {} or {
@@ -120,9 +106,7 @@ return {
 								fmt = function(name, tab)
 									return require("dotfiles.ui.agent_tabs").title(tab.tabId) or name
 								end,
-								max_length = function()
-									return math.floor(vim.o.columns * 0.45)
-								end,
+								max_length = function() return math.floor(vim.o.columns * 0.45) end,
 								tabs_color = {
 									active = { fg = resolved.accents.normal, bg = resolved.selection },
 									inactive = { fg = resolved.muted, bg = resolved.section_bg },
@@ -136,9 +120,7 @@ return {
 							-- Keep the read-only lock beside the path after moving breadcrumbs to Dropbar.
 							{
 								smart_path,
-								fmt = function(path)
-									return vim.bo.readonly and path .. " " or path
-								end,
+								fmt = function(path) return vim.bo.readonly and path .. " " or path end,
 							},
 							{ "filetype", colored = false, cond = not_agent },
 						},
@@ -168,10 +150,7 @@ return {
 			apply()
 
 			-- A live reload publishes a new snapshot before notifying consumers.
-			vim.api.nvim_create_autocmd("User", {
-				pattern = "DotfilesThemeChanged",
-				callback = apply,
-			})
+			vim.api.nvim_create_autocmd("User", { pattern = "DotfilesThemeChanged", callback = apply })
 		end,
 	},
 }

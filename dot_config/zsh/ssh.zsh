@@ -23,25 +23,15 @@
 #     skips -t, and its bootstrap still wants to read setup data from the tty
 #   - the kitten is actually installed
 _ssh_use_kitten() {
-  [[ -n $KITTY_WINDOW_ID ]] || return 1
-  [[ -z $TMUX ]] || return 1
-  [[ -t 1 ]] || return 1
-  (( $# == 1 )) || return 1
-  [[ $1 != -* ]] || return 1
-  (( $+commands[kitten] )) || return 1
+  # Each test matches one condition in the list above, in the same order.
+  [[ -n $KITTY_WINDOW_ID && -z $TMUX && -t 1 && $# -eq 1 && $1 != -* ]] && (( $+commands[kitten] ))
 }
 
 ssh() {
-  if _ssh_use_kitten "$@"; then
-    kitten ssh "$@"
-    return
-  fi
+  if _ssh_use_kitten "$@"; then kitten ssh "$@"; return; fi
 
   # Only tmux needs the resolved host for its status bar.
-  if [[ -z "$TMUX" ]]; then
-    command ssh "$@"
-    return
-  fi
+  if [[ -z "$TMUX" ]]; then command ssh "$@"; return; fi
   local host
   host=$(command ssh -G "$@" 2>/dev/null | awk '/^hostname /{print $2}')
   [[ -z "$host" ]] && host="${@: -1}"

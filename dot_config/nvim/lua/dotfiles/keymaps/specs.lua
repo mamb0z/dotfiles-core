@@ -10,61 +10,23 @@ local M = {}
 
 -- Resolve plugins and the active project only when the user presses a key.
 local function plugin_action(module, method)
-	return function()
-		require(module)[method]()
-	end
+	return function() require(module)[method]() end
 end
 
 local function git_picker(name)
-	return function()
-		Snacks.picker[name]({ cwd = require("project-manager.root").current() })
-	end
+	return function() Snacks.picker[name]({ cwd = require("project-manager.root").current() }) end
 end
 
+local function lazygit() Snacks.lazygit({ cwd = require("project-manager.root").current() }) end
+
 M.snacks = {
-	{
-		"<leader>z",
-		function()
-			Snacks.zen()
-		end,
-		desc = "Toggle Zen Mode",
-	},
-	{
-		"<leader>.",
-		function()
-			Snacks.scratch()
-		end,
-		desc = "Toggle Scratch Buffer",
-	},
-	{
-		"<leader>>",
-		function()
-			Snacks.scratch.select()
-		end,
-		desc = "Select Scratch Buffer",
-	},
-	{
-		"<leader>gg",
-		function()
-			Snacks.lazygit({ cwd = require("project-manager.root").current() })
-		end,
-		desc = "Lazygit",
-	},
-	{
-		"<leader>gf",
-		git_picker("git_status"),
-		desc = "Git changed files",
-	},
-	{
-		"<leader>gp",
-		git_picker("gh_pr"),
-		desc = "GitHub pull requests",
-	},
-	{
-		"<leader>gi",
-		git_picker("gh_issue"),
-		desc = "GitHub issues",
-	},
+	{ "<leader>z", function() Snacks.zen() end, desc = "Toggle Zen Mode" },
+	{ "<leader>.", function() Snacks.scratch() end, desc = "Toggle Scratch Buffer" },
+	{ "<leader>>", function() Snacks.scratch.select() end, desc = "Select Scratch Buffer" },
+	{ "<leader>gg", lazygit, desc = "Lazygit" },
+	{ "<leader>gf", git_picker("git_status"), desc = "Git changed files" },
+	{ "<leader>gp", git_picker("gh_pr"), desc = "GitHub pull requests" },
+	{ "<leader>gi", git_picker("gh_issue"), desc = "GitHub issues" },
 }
 
 function M.harpoon()
@@ -87,50 +49,20 @@ function M.harpoon()
 		{ "<leader>mn", mark("next"), desc = "Marks: Next file" },
 		{ "<leader><leader>", menu, desc = "Marks: Open Harpoon menu" },
 	}
-	for index = 1, 9 do
-		local slot = index
-		table.insert(keys, {
-			"<leader>" .. slot,
-			function()
-				require("harpoon"):list():select(slot)
-			end,
-			desc = "Harpoon: Go to file " .. slot,
-		})
+	for slot = 1, 9 do
+		-- Look the list up on each press, for the same reason as mark() above.
+		local function open() require("harpoon"):list():select(slot) end
+		table.insert(keys, { "<leader>" .. slot, open, desc = "Harpoon: Go to file " .. slot })
 	end
 	return keys
 end
 
 M.flash = {
-	{
-		"s",
-		mode = { "n", "x", "o" },
-		plugin_action("flash", "jump"),
-		desc = "Flash",
-	},
-	{
-		"S",
-		mode = { "n", "x", "o" },
-		plugin_action("flash", "treesitter"),
-		desc = "Flash Treesitter",
-	},
-	{
-		"r",
-		mode = "o",
-		plugin_action("flash", "remote"),
-		desc = "Remote Flash",
-	},
-	{
-		"R",
-		mode = { "o", "x" },
-		plugin_action("flash", "treesitter_search"),
-		desc = "Treesitter Search",
-	},
-	{
-		"<c-s>",
-		mode = "c",
-		plugin_action("flash", "toggle"),
-		desc = "Toggle Flash Search",
-	},
+	{ "s", mode = { "n", "x", "o" }, plugin_action("flash", "jump"), desc = "Flash" },
+	{ "S", mode = { "n", "x", "o" }, plugin_action("flash", "treesitter"), desc = "Flash Treesitter" },
+	{ "r", mode = "o", plugin_action("flash", "remote"), desc = "Remote Flash" },
+	{ "R", mode = { "o", "x" }, plugin_action("flash", "treesitter_search"), desc = "Treesitter Search" },
+	{ "<c-s>", mode = "c", plugin_action("flash", "toggle"), desc = "Toggle Flash Search" },
 }
 
 M.overseer = {
@@ -144,10 +76,7 @@ M.overseer = {
 				status = { overseer.STATUS.SUCCESS, overseer.STATUS.FAILURE, overseer.STATUS.CANCELED },
 				sort = require("overseer.task_list").sort_finished_recently,
 			})
-			if #tasks == 0 then
-				vim.notify("No finished tasks to rerun", vim.log.levels.WARN)
-				return
-			end
+			if #tasks == 0 then return vim.notify("No finished tasks to rerun", vim.log.levels.WARN) end
 			overseer.run_action(tasks[1], "restart")
 		end,
 		desc = "Overseer: Rerun last finished task",
@@ -168,30 +97,17 @@ local function neotest_action(section, action, get_argument)
 	end
 end
 
+-- Build arguments per press: the file changes, and Neotest may edit the table it is given.
+local function current_file() return vim.fn.expand("%") end
+local function with_debugger() return { strategy = "dap" } end
+local function and_enter() return { enter = true } end
+
 M.neotest = {
 	{ "<leader>tl", neotest_action("run", "run_last"), desc = "Test: Rerun last (same strategy)" },
 	{ "<leader>tt", neotest_action("run", "run"), desc = "Test: Run nearest" },
-	{
-		"<leader>tf",
-		neotest_action("run", "run", function()
-			return vim.fn.expand("%")
-		end),
-		desc = "Test: Run file",
-	},
-	{
-		"<leader>td",
-		neotest_action("run", "run", function()
-			return { strategy = "dap" }
-		end),
-		desc = "Test: Debug nearest",
-	},
-	{
-		"<leader>to",
-		neotest_action("output", "open", function()
-			return { enter = true }
-		end),
-		desc = "Test: Output",
-	},
+	{ "<leader>tf", neotest_action("run", "run", current_file), desc = "Test: Run file" },
+	{ "<leader>td", neotest_action("run", "run", with_debugger), desc = "Test: Debug nearest" },
+	{ "<leader>to", neotest_action("output", "open", and_enter), desc = "Test: Output" },
 	{ "<leader>tO", neotest_action("output_panel", "toggle"), desc = "Test: Output panel" },
 	{ "<leader>tS", neotest_action("run", "stop"), desc = "Test: Stop" },
 	{ "<leader>vt", neotest_action("summary", "toggle"), desc = "View: Tests" },
@@ -202,9 +118,7 @@ M.dap = {
 		"<leader>dB",
 		function()
 			vim.ui.input({ prompt = "Breakpoint condition: " }, function(condition)
-				if condition and vim.trim(condition) ~= "" then
-					require("dap").set_breakpoint(condition)
-				end
+				if condition and vim.trim(condition) ~= "" then require("dap").set_breakpoint(condition) end
 			end)
 		end,
 		desc = "Conditional breakpoint",
@@ -214,46 +128,22 @@ M.dap = {
 	{ "<leader>do", plugin_action("dap", "step_over"), desc = "Step over" },
 	{ "<leader>di", plugin_action("dap", "step_into"), desc = "Step into" },
 	{ "<leader>dO", plugin_action("dap", "step_out"), desc = "Step out" },
-	{
-		"<leader>dr",
-		function()
-			require("dap").repl.toggle()
-		end,
-		desc = "Toggle REPL",
-	},
+	{ "<leader>dr", function() require("dap").repl.toggle() end, desc = "Toggle REPL" },
 	{ "<leader>dl", plugin_action("dap", "run_last"), desc = "Run last" },
 	{ "<leader>dx", plugin_action("dap", "terminate"), desc = "Terminate" },
 }
 
 M.dapui = {
-	{
-		"<leader>vd",
-		plugin_action("dotfiles.ui.dap", "toggle"),
-		desc = "View: Debug",
-	},
-	{
-		"<leader>de",
-		plugin_action("dapui", "eval"),
-		mode = { "n", "v" },
-		desc = "Eval expression",
-	},
+	{ "<leader>vd", plugin_action("dotfiles.ui.dap", "toggle"), desc = "View: Debug" },
+	{ "<leader>de", plugin_action("dapui", "eval"), mode = { "n", "v" }, desc = "Eval expression" },
 }
 
 -- <leader>s is the document-symbol picker, so snippets take the free i
 -- ("insert") group.
 M.scissors = {
-	{
-		"<leader>ie",
-		plugin_action("scissors", "editSnippet"),
-		desc = "Snippet: Edit",
-	},
-	{
-		"<leader>ia",
-		plugin_action("scissors", "addNewSnippet"),
-		-- In visual mode the selection prefills the new snippet's body.
-		mode = { "n", "x" },
-		desc = "Snippet: Add",
-	},
+	{ "<leader>ie", plugin_action("scissors", "editSnippet"), desc = "Snippet: Edit" },
+	-- In visual mode the selection prefills the new snippet's body.
+	{ "<leader>ia", plugin_action("scissors", "addNewSnippet"), mode = { "n", "x" }, desc = "Snippet: Add" },
 }
 
 -- Search-and-replace covers the same root <leader>fg greps, so a project
@@ -269,45 +159,25 @@ local function grug_far_prefills(prefills)
 end
 
 -- r for replace; <leader>lr stays the LSP symbol rename.
+local function replace_word()
+	require("grug-far").open({ prefills = grug_far_prefills({ search = vim.fn.expand("<cword>") }) })
+end
+local function replace_selection() require("grug-far").with_visual_selection({ prefills = grug_far_prefills({}) }) end
+
 M.grug_far = {
-	{
-		"<leader>r",
-		function()
-			require("grug-far").open({ prefills = grug_far_prefills({ search = vim.fn.expand("<cword>") }) })
-		end,
-		desc = "Search and replace in project",
-	},
-	{
-		"<leader>r",
-		function()
-			require("grug-far").with_visual_selection({ prefills = grug_far_prefills({}) })
-		end,
-		mode = "x",
-		desc = "Search and replace selection in project",
-	},
+	{ "<leader>r", replace_word, desc = "Search and replace in project" },
+	{ "<leader>r", replace_selection, mode = "x", desc = "Search and replace selection in project" },
 }
 
-M.conform = {
-	{
-		"<leader>lf",
-		function()
-			require("conform").format({ async = true, lsp_format = "fallback" })
-		end,
-		mode = { "n", "x" },
-		desc = "LSP: Format buffer or selection",
-	},
-}
+local function format() require("conform").format({ async = true, lsp_format = "fallback" }) end
+M.conform = { { "<leader>lf", format, mode = { "n", "x" }, desc = "LSP: Format buffer or selection" } }
 
 local function sidekick_action(action, opts)
-	return function()
-		require("sidekick.cli")[action](opts)
-	end
+	return function() require("sidekick.cli")[action](opts) end
 end
 
 local function project_agent(name)
-	return function()
-		require("dotfiles.ui.agent_tabs").toggle(name)
-	end
+	return function() require("dotfiles.ui.agent_tabs").toggle(name) end
 end
 
 -- Claude and Codex get their own keys, which open this project's agent without asking.

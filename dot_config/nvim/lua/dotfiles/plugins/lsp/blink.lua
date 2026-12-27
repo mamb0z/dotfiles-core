@@ -3,9 +3,7 @@
 -- Startup selected the provider before lazy built the specs.
 local ai_source = vim.g.ai_completion
 local default_sources = { "lsp", "snippets" }
-if ai_source then
-	table.insert(default_sources, 2, ai_source)
-end
+if ai_source then table.insert(default_sources, 2, ai_source) end
 
 return {
 	"saghen/blink.cmp",
@@ -22,9 +20,7 @@ return {
 	opts = {
 		-- Snacks picker inputs are prompt buffers, which blink skips by default;
 		-- force it there so the picker_kinds source can complete `kind:` filters.
-		enabled = function()
-			return vim.bo.filetype == "snacks_picker_input" and "force" or true
-		end,
+		enabled = function() return vim.bo.filetype == "snacks_picker_input" and "force" or true end,
 		-- Completion-menu keys are internal to blink, not part of the global layer.
 		keymap = {
 			preset = "enter",
@@ -64,9 +60,7 @@ return {
 			-- and the hand-written snippets under <config>/snippets.
 			-- Re-evaluate toggles for each completion without overriding provider availability checks.
 			default = function()
-				if vim.g.ai_completion_disabled or vim.b.ai_completion_disabled then
-					return { "lsp", "snippets" }
-				end
+				if vim.g.ai_completion_disabled or vim.b.ai_completion_disabled then return { "lsp", "snippets" } end
 				return default_sources
 			end,
 			-- Picker search boxes only get kind-filter completion, never LSP/AI.

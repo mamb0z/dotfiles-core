@@ -60,10 +60,7 @@ else
 	fi
 fi
 
-if [[ -n "$CHEZMOI_SKIP_AUR" ]]; then
-	info_log "aur" "Skipping AUR package install for this apply"
-	exit 0
-fi
+if [[ -n "$CHEZMOI_SKIP_AUR" ]]; then info_log "aur" "Skipping AUR package install for this apply"; exit 0; fi
 
 read_list aur-packages
 helper=(${${commands[yay]:-$commands[paru]}:t})
@@ -77,9 +74,7 @@ elif (( ${#helper} == 0 )); then
 	warn_log "aur" "No AUR helper (paru or yay) found; install one and re-apply to get: ${(j: :)missing}"
 else
 	# Both helpers call sudo unless told otherwise, which fails on a doas-only host.
-	if (( ! $+commands[sudo] && $+commands[doas] )); then
-		helper+=(--sudo doas)
-	fi
+	if (( ! $+commands[sudo] && $+commands[doas] )); then helper+=(--sudo doas); fi
 	install_missing aur "${helper[@]}" -S
 fi
 {{- end }}

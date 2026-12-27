@@ -10,10 +10,9 @@ return {
 		vim.opt.sessionoptions:remove("terminal")
 		-- Keep the project picker clean without a manual maintenance binding.
 		vim.api.nvim_create_autocmd("VimEnter", {
+
 			once = true,
-			callback = function()
-				require("project-manager.session").prune({ notify = false })
-			end,
+			callback = function() require("project-manager.session").prune({ notify = false }) end,
 			desc = "Prune stale project sessions",
 		})
 	end,
@@ -22,12 +21,8 @@ return {
 	opts = {
 		-- Neovim sessions cannot serialize transient panel state, so keep it in
 		-- AutoSession's companion data file instead of the native layout snapshot.
-		save_extra_data = function()
-			return require("dotfiles.ui.session_state").capture()
-		end,
-		restore_extra_data = function(_, extra_data)
-			require("dotfiles.ui.session_state").stage(extra_data)
-		end,
+		save_extra_data = function() return require("dotfiles.ui.session_state").capture() end,
+		restore_extra_data = function(_, extra_data) require("dotfiles.ui.session_state").stage(extra_data) end,
 		-- Codex shows a plain text copy of its chat while you scroll. On exit that would be
 		-- closed as a non-file window before its tab could be recorded.
 		close_unsupported_windows = { preserve_filetypes = { "sidekick_terminal" } },
@@ -41,9 +36,7 @@ return {
 		auto_delete_empty_sessions = false,
 		-- File arguments normally disable AutoSession saving. The project prompt
 		-- opts an instance back in only after its cwd has moved to the project.
-		args_allow_files_auto_save = function()
-			return require("project-manager.state").is_open()
-		end,
+		args_allow_files_auto_save = function() return require("project-manager.state").is_open() end,
 		pre_save_cmds = {
 			function()
 				-- Debug and diff tabs hold runtime-only state. ui/session_state.lua owns
@@ -51,16 +44,8 @@ return {
 				require("dotfiles.ui.session_state").suspend_for_save()
 			end,
 		},
-		post_save_cmds = {
-			function()
-				require("dotfiles.ui.session_state").resume_after_save()
-			end,
-		},
-		pre_cwd_changed_cmds = {
-			function()
-				require("project-manager.state").set_open(false)
-			end,
-		},
+		post_save_cmds = { function() require("dotfiles.ui.session_state").resume_after_save() end },
+		pre_cwd_changed_cmds = { function() require("project-manager.state").set_open(false) end },
 		post_restore_cmds = {
 			function()
 				local project_state = require("project-manager.state")
@@ -79,9 +64,7 @@ return {
 			function()
 				-- Redraw an open dashboard so a deleted project's row can't be opened,
 				-- which would recreate its session. Does nothing without a dashboard.
-				vim.schedule(function()
-					Snacks.dashboard.update()
-				end)
+				vim.schedule(function() Snacks.dashboard.update() end)
 			end,
 		},
 		no_restore_cmds = {
@@ -98,14 +81,7 @@ return {
 		-- Use git branch name in session file name
 		git_use_branch_name = true,
 		-- Suppress session creation/restoration in these directories
-		suppressed_dirs = {
-			"~/",
-			"~/Downloads",
-			"~/Desktop",
-			"~/Documents",
-			"/tmp",
-			"/",
-		},
+		suppressed_dirs = { "~/", "~/Downloads", "~/Desktop", "~/Documents", "/tmp", "/" },
 		-- Handle cwd changes by updating session
 		cwd_change_handling = true,
 		-- Don't auto-save when these file types are the only ones open

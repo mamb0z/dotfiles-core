@@ -3,9 +3,7 @@ return {
 	"chrisgrieser/nvim-scissors",
 	cmd = { "ScissorsAddNewSnippet", "ScissorsEditSnippet" },
 	-- A function, so importing this spec never loads the key data.
-	keys = function()
-		return require("dotfiles.keymaps.specs").scissors
-	end,
+	keys = function() return require("dotfiles.keymaps.specs").scissors end,
 	opts = {
 		-- Must match blink's snippets `search_paths` (plugins/lsp/blink.lua):
 		-- scissors writes here and hot-reloads blink, which reads from there.

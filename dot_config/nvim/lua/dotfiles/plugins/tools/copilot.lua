@@ -22,9 +22,7 @@ return {
 				-- the prompt returns on every launch. The mise shim resolves without
 				-- activation and lands on a Developer ID binary, whose grant sticks.
 				copilot_node_command = vim.fn.expand("~/.local/share/mise/shims/node"),
-				filetypes = {
-					java = false,
-				},
+				filetypes = { java = false },
 			}
 		end,
 	},

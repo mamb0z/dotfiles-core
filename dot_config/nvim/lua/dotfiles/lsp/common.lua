@@ -6,16 +6,11 @@ local M = {}
 -- the same row. Every other line keeps the inline one-liner. core/diagnostics.lua
 -- used to do this by wrapping the virtual_text handler and refcounting
 -- suppressed lines; `current_line` is the same idea in the diagnostic API.
-vim.diagnostic.config({
-	virtual_lines = { current_line = true },
-	virtual_text = { current_line = false },
-})
+vim.diagnostic.config({ virtual_lines = { current_line = true }, virtual_text = { current_line = false } })
 
 -- Runs after a language server attaches to a buffer.
 function M.on_attach(client, bufnr)
-	local function nmap(lhs, rhs, desc)
-		vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = "LSP: " .. desc })
-	end
+	local function nmap(lhs, rhs, desc) vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = "LSP: " .. desc }) end
 	-- typos_lsp attaches to every file but only offers diagnostics and fixes, so
 	-- mapping navigation for it would break native gd and K where it is alone.
 	if client.name ~= "typos_lsp" then

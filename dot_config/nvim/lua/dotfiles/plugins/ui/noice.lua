@@ -5,9 +5,7 @@
 return {
 	"folke/noice.nvim",
 	event = "VeryLazy",
-	dependencies = {
-		"MunifTanjim/nui.nvim",
-	},
+	dependencies = { "MunifTanjim/nui.nvim" },
 	opts = {
 		presets = {
 			-- The Snacks notifier is compact and times out in 1.5s, which
@@ -45,21 +43,12 @@ return {
 		},
 		routes = {
 			{
-				filter = {
-					event = "notify",
-					find = "No results from textDocument/documentSymbol",
-				},
+				filter = { event = "notify", find = "No results from textDocument/documentSymbol" },
 				opts = { skip = true },
 			},
 			-- auto-session hardcodes this notify for picker, :AutoSession restore,
 			-- and cwd/branch restores; it has no option to silence those paths.
-			{
-				filter = {
-					event = "notify",
-					find = "^Restored session:",
-				},
-				opts = { skip = true },
-			},
+			{ filter = { event = "notify", find = "^Restored session:" }, opts = { skip = true } },
 			-- Keep server warnings and errors visible while suppressing informational chatter.
 			{
 				filter = {
@@ -73,25 +62,13 @@ return {
 			-- empty ("No results found for `todo_comments`" on <leader>ft, and
 			-- the same for files/grep). That is the only feedback the picker
 			-- gives, so explicitly retain it as a notification.
-			{
-				filter = {
-					event = "notify",
-					find = "^No results",
-				},
-				view = "notify",
-			},
+			{ filter = { event = "notify", find = "^No results" }, view = "notify" },
 			-- Neovim 0.12 reports `:w` as a two-part progress message ("w path",
 			-- then "NL, NB written"). It is emitted from the `:` cmdline, so the
 			-- cmdline_output_to_split preset above caught it and opened a split
 			-- on every save. User routes run before preset routes, so skipping
 			-- it here wins; write errors are `emsg` and still get through.
-			{
-				filter = {
-					event = "msg_show",
-					kind = "progress",
-				},
-				opts = { skip = true },
-			},
+			{ filter = { event = "msg_show", kind = "progress" }, opts = { skip = true } },
 			-- Native warnings use Noice's normal routes; silence only specific known messages above.
 		},
 	},

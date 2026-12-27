@@ -5,9 +5,7 @@ return {
 		-- v14 only drops Yazi 26.1.4 support; Homebrew ships 26.9.1.
 		version = "^14.0.0",
 		cmd = "Yazi",
-		dependencies = {
-			{ "nvim-lua/plenary.nvim", lazy = true },
-		},
+		dependencies = { { "nvim-lua/plenary.nvim", lazy = true } },
 		opts = {
 			-- 1 fills the whole editor; anything smaller leaves a margin around Yazi.
 			floating_window_scaling_factor = 1,

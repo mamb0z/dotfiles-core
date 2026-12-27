@@ -22,14 +22,8 @@ PROFILE=${DOTFILES_PROFILE:-auto}
 # Doctor and exec should see the same store as pass.
 PASS_STORE=${PASSWORD_STORE_DIR:-"$HOME/.password-store"}
 VERBOSE=0
-SKIP_PACKAGES=0
-SKIP_AUR=0
-SKIP_BREW=0
-SKIP_MISE=0
-SKIP_YAZI=0
-SKIP_SERVICES=0
 # Only `upgrade` touches Neovim plugins; apply never does.
-SKIP_NVIM=0
+SKIP_PACKAGES=0 SKIP_AUR=0 SKIP_BREW=0 SKIP_MISE=0 SKIP_YAZI=0 SKIP_SERVICES=0 SKIP_NVIM=0
 PRIVILEGE=
 
 # GitHub username changed from pradeepcodes1 to mamb0z; remotes follow the new owner.
@@ -37,18 +31,10 @@ CORE_REMOTE=https://github.com/mamb0z/dotfiles-core.git
 MAC_REMOTE=https://github.com/mamb0z/dotfiles-personal-mac.git
 LINUX_REMOTE=https://github.com/mamb0z/dotfiles-riced-linux.git
 
-say() {
-  printf '%s\n' "$*"
-}
-
-info() {
-  printf '==> %s\n' "$*"
-}
-
-warn() {
-  printf 'warning: %s\n' "$*" >&2
-}
-
+# Helpers with a single step are written on one line.
+say() { printf '%s\n' "$*"; }
+info() { printf '==> %s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
 die() {
   printf 'error: %s\n' "$*" >&2
   exit 1
@@ -85,15 +71,11 @@ Environment equivalents:
 EOF
 }
 
-need_option_value() {
-  [ -n "${2:-}" ] || die "$1 requires a value"
-}
+need_option_value() { [ -n "${2:-}" ] || die "$1 requires a value"; }
 
 common_option_enabled() {
-  case " $1 " in
-    *" $2 "*) return 0 ;;
-    *) return 1 ;;
-  esac
+  case " $1 " in *" $2 "*) return 0 ;; esac
+  return 1
 }
 
 # Keep shared option spelling and assignment in one place while each command
@@ -159,19 +141,11 @@ enable_skips() {
 
   for skip_name; do
     case "$skip_name" in
-      packages)
-        SKIP_PACKAGES=1
-        SKIP_AUR=1
-        SKIP_BREW=1
-        ;;
+      packages) SKIP_PACKAGES=1 SKIP_AUR=1 SKIP_BREW=1 ;;
       aur) SKIP_AUR=1 ;;
       brew) SKIP_BREW=1 ;;
-      tools)
-        SKIP_MISE=1
-        SKIP_YAZI=1
-        # Plugins are tools for upgrade's purposes; apply has no nvim step.
-        SKIP_NVIM=1
-        ;;
+      # Plugins are tools for upgrade's purposes; apply has no nvim step.
+      tools) SKIP_MISE=1 SKIP_YAZI=1 SKIP_NVIM=1 ;;
       mise) SKIP_MISE=1 ;;
       yazi) SKIP_YAZI=1 ;;
       nvim) SKIP_NVIM=1 ;;
@@ -192,14 +166,8 @@ import_skip_environment() {
 }
 
 export_skip_environment() {
-  [ "$SKIP_PACKAGES" -eq 0 ] || {
-    export CHEZMOI_SKIP_PACMAN=1
-    export CHEZMOI_SKIP_LOCAL_PACMAN=1
-  }
-  [ "$SKIP_AUR" -eq 0 ] || {
-    export CHEZMOI_SKIP_AUR=1
-    export CHEZMOI_SKIP_LOCAL_AUR=1
-  }
+  [ "$SKIP_PACKAGES" -eq 0 ] || export CHEZMOI_SKIP_PACMAN=1 CHEZMOI_SKIP_LOCAL_PACMAN=1
+  [ "$SKIP_AUR" -eq 0 ] || export CHEZMOI_SKIP_AUR=1 CHEZMOI_SKIP_LOCAL_AUR=1
   [ "$SKIP_BREW" -eq 0 ] || export CHEZMOI_SKIP_BREW_BUNDLE=1
   [ "$SKIP_MISE" -eq 0 ] || export CHEZMOI_SKIP_MISE_TOOLS=1
   [ "$SKIP_YAZI" -eq 0 ] || export CHEZMOI_SKIP_YAZI_PACKAGES=1
@@ -212,11 +180,8 @@ resolve_profile() {
       case "$SYSTEM_NAME" in
         Darwin) PROFILE=personal-mac ;;
         Linux)
-          if command -v pacman >/dev/null 2>&1; then
-            PROFILE=riced-linux
-          else
-            PROFILE=core
-          fi
+          PROFILE=core
+          ! command -v pacman >/dev/null 2>&1 || PROFILE=riced-linux
           ;;
         *) die "unsupported operating system: $SYSTEM_NAME" ;;
       esac
@@ -234,9 +199,7 @@ resolve_profile() {
   esac
 }
 
-profile_has_overlay() {
-  [ "$PROFILE" = personal-mac ] || [ "$PROFILE" = riced-linux ]
-}
+profile_has_overlay() { [ "$PROFILE" = personal-mac ] || [ "$PROFILE" = riced-linux ]; }
 
 # Every layered operation visits core first and the optional overlay second, so
 # validation, planning, pulling, verification, and hook setup cannot drift apart.
@@ -245,9 +208,7 @@ for_active_source() {
   source_callback=$1
   shift
   "$source_callback" core "$CORE_SOURCE" "$@" || return 1
-  if profile_has_overlay; then
-    "$source_callback" "$PROFILE overlay" "$OVERLAY_SOURCE" "$@" || return 1
-  fi
+  ! profile_has_overlay || "$source_callback" "$PROFILE overlay" "$OVERLAY_SOURCE" "$@" || return 1
 }
 
 validate_source_dir() {
@@ -263,13 +224,9 @@ validate_source_dir() {
   }
 }
 
-validate_sources() {
-  for_active_source validate_source_dir
-}
+validate_sources() { for_active_source validate_source_dir; }
 
-reject_root() {
-  [ "$(id -u)" -ne 0 ] || die "run $PROGRAM as the target user, not as root"
-}
+reject_root() { [ "$(id -u)" -ne 0 ] || die "run $PROGRAM as the target user, not as root"; }
 
 choose_privilege() {
   if command -v sudo >/dev/null 2>&1; then
@@ -287,18 +244,12 @@ run_privileged() {
 }
 
 activate_homebrew() {
-  if command -v brew >/dev/null 2>&1; then
-    eval "$(brew shellenv)"
+  # Prefer the brew on PATH, then the standard Apple Silicon and Intel locations.
+  for brew_path in "$(command -v brew)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    [ -x "$brew_path" ] || continue
+    eval "$("$brew_path" shellenv)"
     return 0
-  fi
-  if [ -x /opt/homebrew/bin/brew ]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-    return 0
-  fi
-  if [ -x /usr/local/bin/brew ]; then
-    eval "$(/usr/local/bin/brew shellenv)"
-    return 0
-  fi
+  done
   return 1
 }
 
@@ -327,17 +278,11 @@ brew_install_command() {
 prepare_macos_prerequisites() {
   install_homebrew
   brew_install_command chezmoi chezmoi
-  if [ "$SKIP_MISE" -eq 0 ]; then
-    brew_install_command mise mise
-  fi
-  if [ "$SKIP_YAZI" -eq 0 ]; then
-    brew_install_command ya yazi
-  fi
+  [ "$SKIP_MISE" -ne 0 ] || brew_install_command mise mise
+  [ "$SKIP_YAZI" -ne 0 ] || brew_install_command ya yazi
 }
 
-arch_missing_packages() {
-  pacman -T -- "$@" 2>/dev/null || true
-}
+arch_missing_packages() { pacman -T -- "$@" 2>/dev/null || true; }
 
 install_arch_packages() {
   arch_missing=$(arch_missing_packages "$@")
@@ -392,28 +337,19 @@ apply_source() {
 print_apply_plan() {
   say "Profile:        $PROFILE"
   say "Core source:    $CORE_SOURCE"
-  if profile_has_overlay; then
-    say "Overlay source: $OVERLAY_SOURCE"
-  else
-    say "Overlay source: (none)"
-  fi
+  if profile_has_overlay; then plan_overlay=$OVERLAY_SOURCE; else plan_overlay='(none)'; fi
+  say "Overlay source: $plan_overlay"
   say
   say "Would perform, in order:"
   case "$SYSTEM_NAME" in
-    Darwin)
-      say "  1. Ensure Homebrew, chezmoi, and required pre-apply tools exist"
-      ;;
+    Darwin) say "  1. Ensure Homebrew, chezmoi, and required pre-apply tools exist" ;;
     Linux)
       say "  1. Ensure pacman bootstrap packages exist in a full-upgrade transaction"
-      if [ "$PROFILE" = riced-linux ]; then
-        say "  2. Require an existing yay or paru helper for AUR packages"
-      fi
+      [ "$PROFILE" != riced-linux ] || say "  2. Require an existing yay or paru helper for AUR packages"
       ;;
   esac
   say "  - Apply the portable core"
-  if profile_has_overlay; then
-    say "  - Apply the $PROFILE overlay"
-  fi
+  ! profile_has_overlay || say "  - Apply the $PROFILE overlay"
   [ "$SYSTEM_NAME" != Linux ] || say "  - Select zsh as your login shell once in your account settings"
   say
   say "Skip state: packages=$SKIP_PACKAGES aur=$SKIP_AUR brew=$SKIP_BREW mise=$SKIP_MISE yazi=$SKIP_YAZI services=$SKIP_SERVICES"
@@ -532,8 +468,10 @@ command_init() {
   [ "$#" -gt 0 ] || die "init requires personal-mac or riced-linux"
   PROFILE=$1
   shift
+  # Each overlay lives in its own private repository.
   case "$PROFILE" in
-    personal-mac | riced-linux) ;;
+    personal-mac) overlay_remote=$MAC_REMOTE ;;
+    riced-linux) overlay_remote=$LINUX_REMOTE ;;
     *) die "init supports personal-mac or riced-linux" ;;
   esac
 
@@ -544,10 +482,7 @@ command_init() {
   prepare_prerequisites
   command -v git >/dev/null 2>&1 || die "git is required to initialize sources"
   git_clone_source core "$CORE_REMOTE" "$CORE_SOURCE"
-  case "$PROFILE" in
-    personal-mac) git_clone_source "$PROFILE overlay" "$MAC_REMOTE" "$OVERLAY_SOURCE" ;;
-    riced-linux) git_clone_source "$PROFILE overlay" "$LINUX_REMOTE" "$OVERLAY_SOURCE" ;;
-  esac
+  git_clone_source "$PROFILE overlay" "$overlay_remote" "$OVERLAY_SOURCE"
   validate_sources || die "required source checkout is missing"
   export_skip_environment
   apply_prepared
@@ -568,10 +503,19 @@ upgrade_failed() {
   UPGRADE_FAILURES="${UPGRADE_FAILURES:+$UPGRADE_FAILURES }$1"
 }
 
-cleanup_upgrade() {
-  case "${UPGRADE_TMP:-}" in
-    "${TMPDIR:-/tmp}"/dotfiles-upgrade.*) rm -rf -- "$UPGRADE_TMP" ;;
+# Upgrade and verify each use one scratch directory; only remove a path that mktemp made.
+cleanup_scratch() {
+  case "${SCRATCH:-}" in
+    "${TMPDIR:-/tmp}"/dotfiles-upgrade.* | "${TMPDIR:-/tmp}"/dotfiles-verify.*) rm -rf -- "$SCRATCH" ;;
   esac
+}
+
+# A step is skipped quietly on request, and with a warning when its tool is missing.
+upgrade_tool_ready() {
+  [ "$1" -eq 0 ] || return 1
+  command -v "$2" >/dev/null 2>&1 && return 0
+  warn "$2 is unavailable; skipped $3 upgrades"
+  return 1
 }
 
 upgrade_packages() {
@@ -594,13 +538,13 @@ upgrade_packages() {
       command -v pacman >/dev/null 2>&1 || return 0
       # Interactive on purpose, unlike apply's --noconfirm installs: a full
       # system upgrade is worth reading before it runs.
-      if [ "$SKIP_PACKAGES" -eq 0 ]; then
-        if [ "$UPGRADE_DRY_RUN" -eq 1 ]; then
-          say "Would run a full pacman system upgrade (pacman -Syu)"
-        else
-          info "Upgrading pacman packages"
-          run_privileged pacman -Syu || upgrade_failed pacman
-        fi
+      if [ "$SKIP_PACKAGES" -ne 0 ]; then
+        :
+      elif [ "$UPGRADE_DRY_RUN" -eq 1 ]; then
+        say "Would run a full pacman system upgrade (pacman -Syu)"
+      else
+        info "Upgrading pacman packages"
+        run_privileged pacman -Syu || upgrade_failed pacman
       fi
       if [ "$SKIP_AUR" -eq 0 ]; then
         aur_helper=$(command -v yay 2>/dev/null || command -v paru 2>/dev/null || true)
@@ -618,11 +562,7 @@ upgrade_packages() {
 }
 
 upgrade_mise() {
-  [ "$SKIP_MISE" -eq 0 ] || return 0
-  command -v mise >/dev/null 2>&1 || {
-    warn "mise is unavailable; skipped runtime upgrades"
-    return 0
-  }
+  upgrade_tool_ready "$SKIP_MISE" mise runtime || return 0
   mise_config=$CORE_SOURCE/$UPGRADE_MISE_CONFIG
   mise_dry_run=
   [ "$UPGRADE_DRY_RUN" -eq 0 ] || mise_dry_run=--dry-run
@@ -637,11 +577,7 @@ upgrade_mise() {
 }
 
 upgrade_nvim() {
-  [ "$SKIP_NVIM" -eq 0 ] || return 0
-  command -v nvim >/dev/null 2>&1 || {
-    warn "nvim is unavailable; skipped plugin upgrades"
-    return 0
-  }
+  upgrade_tool_ready "$SKIP_NVIM" nvim plugin || return 0
   lazy_lock=$CORE_SOURCE/$UPGRADE_LAZY_LOCK
   # Lazy runs the *deployed* config. If that lags the source, the lockfile it
   # writes would drop plugins the source added, and an older init.lua ignores
@@ -669,11 +605,7 @@ upgrade_nvim() {
 }
 
 upgrade_yazi() {
-  [ "$SKIP_YAZI" -eq 0 ] || return 0
-  command -v ya >/dev/null 2>&1 || {
-    warn "ya is unavailable; skipped Yazi package upgrades"
-    return 0
-  }
+  upgrade_tool_ready "$SKIP_YAZI" ya 'Yazi package' || return 0
   yazi_manifest=$CORE_SOURCE/$UPGRADE_YAZI_MANIFEST
   if [ "$UPGRADE_DRY_RUN" -eq 1 ]; then
     say "Would move the Yazi package pins in $yazi_manifest to their newest revisions"
@@ -681,21 +613,17 @@ upgrade_yazi() {
   fi
   info "Bumping Yazi package pins in $yazi_manifest"
   # ya writes the whole manifest and strips comments, so its successful output is authoritative.
-  if ! { mkdir -p "$UPGRADE_TMP/yazi" && cp "$yazi_manifest" "$UPGRADE_TMP/yazi/package.toml"; }; then
+  { mkdir -p "$SCRATCH/yazi" && cp "$yazi_manifest" "$SCRATCH/yazi/package.toml"; } || {
     upgrade_failed yazi
     return 0
-  fi
-  if ! ya_output=$(YAZI_CONFIG_HOME=$UPGRADE_TMP/yazi ya pkg upgrade 2>&1); then
+  }
+  if ! ya_output=$(YAZI_CONFIG_HOME=$SCRATCH/yazi ya pkg upgrade 2>&1); then
     printf '%s\n' "$ya_output" >&2
     upgrade_failed yazi
     return 0
   fi
-  if ! cmp -s "$UPGRADE_TMP/yazi/package.toml" "$yazi_manifest"; then
-    cp "$UPGRADE_TMP/yazi/package.toml" "$yazi_manifest" || {
-      upgrade_failed yazi
-      return 0
-    }
-    UPGRADE_YAZI_CHANGED=1
+  if ! cmp -s "$SCRATCH/yazi/package.toml" "$yazi_manifest"; then
+    if cp "$SCRATCH/yazi/package.toml" "$yazi_manifest"; then UPGRADE_YAZI_CHANGED=1; else upgrade_failed yazi; fi
   fi
 }
 
@@ -756,8 +684,8 @@ command_upgrade() {
   UPGRADE_MISE_CHANGED=0
   UPGRADE_NVIM_CHANGED=0
   UPGRADE_YAZI_CHANGED=0
-  UPGRADE_TMP=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-upgrade.XXXXXX") || die "could not create upgrade directory"
-  trap cleanup_upgrade EXIT HUP INT TERM
+  SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-upgrade.XXXXXX") || die "could not create upgrade directory"
+  trap cleanup_scratch EXIT HUP INT TERM
 
   # Packages first, so mise, nvim and ya are already the newest builds when
   # they rewrite their own pins.
@@ -770,7 +698,7 @@ command_upgrade() {
     upgrade_summary
   fi
 
-  cleanup_upgrade
+  cleanup_scratch
   trap - EXIT HUP INT TERM
   if [ -n "$UPGRADE_FAILURES" ]; then
     warn "upgrade finished with failures: $UPGRADE_FAILURES"
@@ -789,6 +717,13 @@ doctor_report() {
       DOCTOR_ERRORS=$((DOCTOR_ERRORS + 1))
       ;;
   esac
+}
+
+# Runs the check given last, then reports success or a problem at the given level.
+doctor_check() {
+  check_level=$1 check_ok=$2 check_problem=$3
+  shift 3
+  if "$@"; then doctor_report ok "$check_ok"; else doctor_report "$check_level" "$check_problem"; fi
 }
 
 doctor_command() {
@@ -815,9 +750,7 @@ profile_data() {
     | chezmoi --source="$OVERLAY_SOURCE" execute-template 2>/dev/null
 }
 
-profile_value() {
-  profile_data "{{ with \$profile.$1 }}{{ . }}{{ end }}"
-}
+profile_value() { profile_data "{{ with \$profile.$1 }}{{ . }}{{ end }}"; }
 
 # One declared list entry per line.
 profile_list() {
@@ -885,10 +818,10 @@ doctor_desktop_component() {
     return
   fi
 
-  if [ -z "$component_minimum" ]; then
+  [ -n "$component_minimum" ] || {
     doctor_report ok "$component_command is installed"
     return
-  fi
+  }
 
   # Prefer pacman's own comparison. It understands Arch version strings a
   # tool's --version cannot express: noctalia-git reports the marketing
@@ -897,22 +830,18 @@ doctor_desktop_component() {
   component_package=$(installed_package_for "$component_key" || true)
   if [ -n "$component_package" ]; then
     component_actual=$(pacman -Q "$component_package" 2>/dev/null | awk '{print $2}')
-    if [ -z "$(pacman -T -- "$component_package>=$component_minimum" 2>/dev/null)" ]; then
-      doctor_report ok "$component_package $component_actual (minimum $component_minimum)"
-    else
-      doctor_report error "$component_package $component_actual is older than required $component_minimum"
-    fi
-    return
-  fi
-
-  component_actual=$("$component_command" --version 2>/dev/null | extract_version)
-  if [ -z "$component_actual" ]; then
-    doctor_report warning "$component_command version could not be parsed (minimum $component_minimum)"
-  elif version_at_least "$component_actual" "$component_minimum"; then
-    doctor_report ok "$component_command $component_actual (minimum $component_minimum)"
+    set -- test -z "$(pacman -T -- "$component_package>=$component_minimum" 2>/dev/null)"
   else
-    doctor_report error "$component_command $component_actual is older than required $component_minimum"
+    component_package=$component_command
+    component_actual=$("$component_command" --version 2>/dev/null | extract_version)
+    [ -n "$component_actual" ] || {
+      doctor_report warning "$component_command version could not be parsed (minimum $component_minimum)"
+      return
+    }
+    set -- version_at_least "$component_actual" "$component_minimum"
   fi
+  doctor_check error "$component_package $component_actual (minimum $component_minimum)" \
+    "$component_package $component_actual is older than required $component_minimum" "$@"
 }
 
 doctor_linux_desktop() {
@@ -925,35 +854,24 @@ doctor_linux_desktop() {
   # directory are indistinguishable from a wallpaper and were reported as one.
   profile_list desktop.wallpapers | while IFS= read -r wallpaper_path; do
     [ -n "$wallpaper_path" ] || continue
-    if [ -e "$HOME/$wallpaper_path" ]; then
-      doctor_report ok "wallpaper exists: ~/$wallpaper_path"
-    else
-      doctor_report warning "wallpaper is missing: ~/$wallpaper_path"
-    fi
+    doctor_check warning "wallpaper exists: ~/$wallpaper_path" "wallpaper is missing: ~/$wallpaper_path" \
+      test -e "$HOME/$wallpaper_path"
   done
 
   video_directory=$(profile_value desktop.videoDirectory)
   if [ -n "$video_directory" ]; then
-    if [ -d "$HOME/$video_directory" ]; then
-      doctor_report ok "video directory exists: ~/$video_directory"
-    else
-      doctor_report warning "video directory is missing: ~/$video_directory"
-    fi
+    doctor_check warning "video directory exists: ~/$video_directory" \
+      "video directory is missing: ~/$video_directory" test -d "$HOME/$video_directory"
   fi
 
   declared_outputs=$(profile_list desktop.outputs)
-  if [ -z "$declared_outputs" ]; then
-    return
-  fi
+  [ -n "$declared_outputs" ] || return 0
 
   if command -v niri >/dev/null 2>&1 && niri_outputs=$(niri msg outputs 2>/dev/null); then
     printf '%s\n' "$declared_outputs" | while IFS= read -r expected_output; do
       [ -n "$expected_output" ] || continue
-      if printf '%s\n' "$niri_outputs" | grep -Fq -- "$expected_output"; then
-        doctor_report ok "Niri output present: $expected_output"
-      else
-        doctor_report warning "configured output is not active: $expected_output"
-      fi
+      printf '%s\n' "$niri_outputs" | doctor_check warning "Niri output present: $expected_output" \
+        "configured output is not active: $expected_output" grep -Fq -- "$expected_output"
     done
   else
     doctor_report warning "Niri output names could not be checked outside a running session"
@@ -966,18 +884,9 @@ command_doctor() {
   resolve_profile
   DOCTOR_ERRORS=0
   say "Profile: $PROFILE ($SYSTEM_NAME)"
-  if validate_source_dir core "$CORE_SOURCE"; then
-    doctor_report ok "core source: $CORE_SOURCE"
-  else
-    doctor_report error "core source is invalid"
-  fi
-  if profile_has_overlay; then
-    if validate_source_dir "$PROFILE overlay" "$OVERLAY_SOURCE"; then
-      doctor_report ok "overlay source: $OVERLAY_SOURCE"
-    else
-      doctor_report error "$PROFILE overlay source is invalid"
-    fi
-  fi
+  doctor_check error "core source: $CORE_SOURCE" "core source is invalid" validate_source_dir core "$CORE_SOURCE"
+  ! profile_has_overlay || doctor_check error "overlay source: $OVERLAY_SOURCE" "$PROFILE overlay source is invalid" \
+    validate_source_dir "$PROFILE overlay" "$OVERLAY_SOURCE"
 
   doctor_command git required
   doctor_command chezmoi required
@@ -990,9 +899,7 @@ command_doctor() {
     Linux)
       doctor_command pacman required
       doctor_command sudo optional
-      if ! command -v sudo >/dev/null 2>&1; then
-        doctor_command doas required
-      fi
+      command -v sudo >/dev/null 2>&1 || doctor_command doas required
       [ "$PROFILE" != riced-linux ] || doctor_linux_desktop
       ;;
   esac
@@ -1014,12 +921,6 @@ command_doctor() {
   say "All required doctor checks passed"
 }
 
-cleanup_verify() {
-  case "${VERIFY_TMP:-}" in
-    "${TMPDIR:-/tmp}"/dotfiles-verify.*) rm -rf -- "$VERIFY_TMP" ;;
-  esac
-}
-
 managed_paths() {
   managed_source=$1
   managed_output=$(CHEZMOI_BOOTSTRAP_MODE=1 chezmoi managed --source="$managed_source" \
@@ -1029,14 +930,9 @@ managed_paths() {
 }
 
 render_source() {
-  render_label=$1
-  render_path=$2
   # Reuse this rendered path list for ownership checks instead of asking chezmoi twice.
-  if [ "$render_label" = core ]; then
-    managed_paths "$render_path" >"$VERIFY_TMP/core-managed" || return 1
-  else
-    managed_paths "$render_path" >"$VERIFY_TMP/overlay-managed" || return 1
-  fi
+  if [ "$1" = core ]; then render_name=core; else render_name=overlay; fi
+  managed_paths "$2" >"$SCRATCH/$render_name-managed"
 }
 
 manifest_paths() {
@@ -1049,13 +945,13 @@ manifest_paths() {
 verify_ownership() {
   profile_has_overlay || return 0
 
-  manifest_paths "$CORE_SOURCE/.chezmoiremove" >"$VERIFY_TMP/core-remove"
-  manifest_paths "$OVERLAY_SOURCE/.chezmoiremove" >"$VERIFY_TMP/overlay-remove"
+  manifest_paths "$CORE_SOURCE/.chezmoiremove" >"$SCRATCH/core-remove"
+  manifest_paths "$OVERLAY_SOURCE/.chezmoiremove" >"$SCRATCH/overlay-remove"
 
-  ownership_conflicts=$(comm -12 "$VERIFY_TMP/core-managed" "$VERIFY_TMP/overlay-managed")
+  ownership_conflicts=$(comm -12 "$SCRATCH/core-managed" "$SCRATCH/overlay-managed")
   removal_conflicts=$(
-    comm -12 "$VERIFY_TMP/core-remove" "$VERIFY_TMP/overlay-managed"
-    comm -12 "$VERIFY_TMP/overlay-remove" "$VERIFY_TMP/core-managed"
+    comm -12 "$SCRATCH/core-remove" "$SCRATCH/overlay-managed"
+    comm -12 "$SCRATCH/overlay-remove" "$SCRATCH/core-managed"
   )
   if [ -n "$ownership_conflicts$removal_conflicts" ]; then
     [ -z "$ownership_conflicts" ] || printf 'Targets managed by both sources:\n%s\n' "$ownership_conflicts" >&2
@@ -1090,8 +986,8 @@ command_verify() {
   # Render every active managed file before repository-local checks. This is
   # read-only and catches template/data errors without running apply scripts.
   # Overlay ownership checks consume these same lists, and core-only verification needs no second path walk.
-  VERIFY_TMP=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-verify.XXXXXX") || die "could not create verification directory"
-  trap cleanup_verify EXIT HUP INT TERM
+  SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-verify.XXXXXX") || die "could not create verification directory"
+  trap cleanup_scratch EXIT HUP INT TERM
   for_active_source render_source || return 1
   verify_ownership || return 1
   verify_repository core "$CORE_SOURCE" || return 1
@@ -1100,8 +996,6 @@ command_verify() {
   fi
   if profile_has_overlay; then
     verify_repository "$PROFILE overlay" "$OVERLAY_SOURCE" || return 1
-  fi
-  if profile_has_overlay; then
     verify_declared_invariants || return 1
   fi
   if [ "$PROFILE" = riced-linux ]; then
@@ -1208,13 +1102,9 @@ main() {
   command_name=$1
   shift
   case "$command_name" in
-    init) command_init "$@" ;;
-    pull) command_pull "$@" ;;
-    doctor) command_doctor "$@" ;;
+    # The remaining commands are named after the function that runs them.
+    init | pull | doctor | upgrade | verify | exec) "command_$command_name" "$@" ;;
     plan | apply) command_plan_or_apply "$@" ;;
-    upgrade) command_upgrade "$@" ;;
-    verify) command_verify "$@" ;;
-    exec) command_exec "$@" ;;
     help | -h | --help) usage ;;
     *)
       usage >&2

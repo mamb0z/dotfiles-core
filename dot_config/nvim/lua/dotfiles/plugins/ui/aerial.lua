@@ -1,16 +1,8 @@
-local close_symbols = {
-	callback = function()
-		vim.cmd("AerialClose")
-	end,
-	desc = "Close Symbols sidebar",
-}
+local close_symbols = { callback = function() vim.cmd("AerialClose") end, desc = "Close Symbols sidebar" }
 
 return {
 	"stevearc/aerial.nvim",
-	dependencies = {
-		"nvim-treesitter/nvim-treesitter",
-		"nvim-tree/nvim-web-devicons",
-	},
+	dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-tree/nvim-web-devicons" },
 	event = { "BufReadPost", "BufNewFile" },
 	cmd = { "AerialToggle", "AerialOpen", "AerialClose" },
 	opts = {
@@ -22,17 +14,12 @@ return {
 			min_width = 30,
 			max_width = 30,
 			resize_to_content = false,
-			win_opts = {
-				winbar = " Symbols",
-			},
+			win_opts = { winbar = " Symbols" },
 		},
 		attach_mode = "global",
 		filter_kind = false,
 		show_guides = true,
-		guides = {
-			mid_item = "├ ",
-			last_item = "└ ",
-		},
+		guides = { mid_item = "├ ", last_item = "└ " },
 		highlight_on_hover = true,
 		autojump = true,
 		keymaps = {

@@ -79,9 +79,7 @@ _ensure_secret AI_GATEWAY_KEY sk-bf-
 _ensure_secret BIFROST_ADMIN_PASSWORD ""
 _ensure_secret BIFROST_SETUP_TOKEN ""
 
-if [ -n "${CHEZMOI_SKIP_SERVICES:-}" ]; then
-	exit 0
-fi
+if [ -n "${CHEZMOI_SKIP_SERVICES:-}" ]; then exit 0; fi
 
 if ! docker image inspect "$_image" >/dev/null 2>&1; then
 	info_log "ai-gateway" "Pulling ${_image}..."

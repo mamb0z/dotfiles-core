@@ -27,37 +27,20 @@ class NameDialog(ModalScreen[tuple[str, str] | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Label(
-                "Rename workspace" if self.workspace else "New workspace",
-                classes="dialog-heading",
-            )
+            yield Label("Rename workspace" if self.workspace else "New workspace", classes="dialog-heading")
             if not self.workspace:
-                yield Select(
-                    [("Kitty tabs", "Kitty"), ("tmux session", "tmux")],
-                    value="Kitty",
-                    allow_blank=False,
-                )
-            yield Input(
-                self.workspace.name if self.workspace else "",
-                placeholder="Workspace name",
-                id="name",
-            )
+                yield Select([("Kitty tabs", "Kitty"), ("tmux session", "tmux")], value="Kitty", allow_blank=False)
+            yield Input(self.workspace.name if self.workspace else "", placeholder="Workspace name", id="name")
             with Horizontal(classes="dialog-buttons"):
                 yield Button("Cancel", id="cancel")
-                yield Button(
-                    "Rename" if self.workspace else "Create",
-                    id="confirm",
-                    variant="primary",
-                )
+                yield Button("Rename" if self.workspace else "Create", id="confirm", variant="primary")
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
 
     @on(Input.Submitted)
     def accept_name(self) -> None:
-        kind = (
-            self.workspace.kind if self.workspace else str(self.query_one(Select).value)
-        )
+        kind = self.workspace.kind if self.workspace else str(self.query_one(Select).value)
         self.dismiss((kind, self.query_one(Input).value))
 
     @on(Button.Pressed)
@@ -142,12 +125,7 @@ class WorkspacePicker(App[None]):
             yield Static("", id="summary")
             yield Input(placeholder="Find a Kitty or tmux workspace", id="search")
             with Horizontal(id="main"):
-                yield DataTable(
-                    cursor_type="row",
-                    zebra_stripes=True,
-                    show_row_labels=False,
-                    id="sessions",
-                )
+                yield DataTable(cursor_type="row", zebra_stripes=True, show_row_labels=False, id="sessions")
                 with VerticalScroll(id="preview"):
                     yield Static("", id="details")
             yield Static("", id="status", markup=False)
@@ -164,19 +142,8 @@ class WorkspacePicker(App[None]):
         self.screen.set_class(event.size.width < 86, "compact")
 
     def check_action(self, action, parameters):
-        # Modal controls keep their normal focus navigation; workspace shortcuts act on the underlying list.
-        if isinstance(self.screen, ModalScreen) and action in {
-            "back",
-            "open_workspace",
-            "search",
-            "new",
-            "rename",
-            "save",
-            "close_view",
-            "delete_workspace",
-            "reload",
-            "focus_list",
-        }:
+        # Modal controls keep their normal focus navigation; every workspace shortcut acts on the list underneath.
+        if isinstance(self.screen, ModalScreen) and action in {binding.action for binding in self.BINDINGS}:
             return False
         return super().check_action(action, parameters)
 
@@ -192,10 +159,7 @@ class WorkspacePicker(App[None]):
         self.filtered = [
             item
             for item in self.workspaces
-            if all(
-                word in f"{item.name} {item.kind} {item.status}".casefold()
-                for word in query
-            )
+            if all(word in f"{item.name} {item.kind} {item.status}".casefold() for word in query)
         ]
         table.clear()
         for item in self.filtered:
@@ -204,19 +168,10 @@ class WorkspacePicker(App[None]):
             kind = Text(item.kind, style="cyan" if item.kind == "Kitty" else "magenta")
             state = Text(item.status, style="bold green" if item.current else "dim")
             table.add_row(label, kind, state)
-        index = next(
-            (
-                i
-                for i, item in enumerate(self.filtered)
-                if previous and item.key == previous.key
-            ),
-            0,
-        )
+        index = next((i for i, item in enumerate(self.filtered) if previous and item.key == previous.key), 0)
         if self.filtered:
             table.move_cursor(row=index)
-        self.query_one("#summary", Static).update(
-            f"{len(self.filtered)} of {len(self.workspaces)} workspaces"
-        )
+        self.query_one("#summary", Static).update(f"{len(self.filtered)} of {len(self.workspaces)} workspaces")
         self.show_details(self.filtered[index] if self.filtered else None)
 
     def selected(self):
@@ -243,18 +198,12 @@ class WorkspacePicker(App[None]):
     async def show_details(self, item: Workspace | None) -> None:
         panel = self.query_one("#details", Static)
         if item is None:
-            panel.update(
-                "No matches."
-                if self.workspaces
-                else "Press Ctrl+N to create a workspace."
-            )
+            panel.update("No matches." if self.workspaces else "Press Ctrl+N to create a workspace.")
             return
         details = Text(item.name, style="bold")
         details.append(f"\n{item.kind}  /  {item.status}\n", style="dim")
         if item.kind == "tmux":
-            details.append(
-                f"\n{item.windows} windows · {item.clients} clients\n", style="dim"
-            )
+            details.append(f"\n{item.windows} windows · {item.clients} clients\n", style="dim")
             panel.update(details.copy())
             try:
                 windows = await asyncio.to_thread(self.backend.tmux_windows, item)
@@ -262,12 +211,9 @@ class WorkspacePicker(App[None]):
                 return
             for index, active, panes, title in windows:
                 details.append(
-                    f"\n{'●' if active == '1' else ' '} {index}  {title}",
-                    style="bold" if active == "1" else "",
+                    f"\n{'●' if active == '1' else ' '} {index}  {title}", style="bold" if active == "1" else ""
                 )
-                details.append(
-                    f"  {panes} {'pane' if panes == '1' else 'panes'}", style="dim"
-                )
+                details.append(f"  {panes} {'pane' if panes == '1' else 'panes'}", style="dim")
         elif item.tabs:
             details.append(f"\n{len(item.tabs)} Kitty tabs\n", style="dim")
             for tab in item.tabs:
@@ -321,11 +267,7 @@ class WorkspacePicker(App[None]):
     def action_new(self) -> None:
         if not self.busy:
             self.push_screen(
-                NameDialog(),
-                lambda result: (
-                    result
-                    and self.submit(partial(self.backend.create, *result), leave=True)
-                ),
+                NameDialog(), lambda result: result and self.submit(partial(self.backend.create, *result), leave=True)
             )
 
     def managed_selection(self):
@@ -339,11 +281,7 @@ class WorkspacePicker(App[None]):
             self.push_screen(
                 NameDialog(item),
                 lambda result: (
-                    result
-                    and self.submit(
-                        partial(self.backend.rename, item, result[1]),
-                        "Workspace renamed.",
-                    )
+                    result and self.submit(partial(self.backend.rename, item, result[1]), "Workspace renamed.")
                 ),
             )
 
@@ -354,20 +292,14 @@ class WorkspacePicker(App[None]):
     def confirm(self, item, title, description, button, action, message) -> None:
         self.push_screen(
             ConfirmDialog(f"{title} {item.name}?", description, button),
-            lambda yes: (
-                yes and self.submit(partial(action, item), message, leave=item.current)
-            ),
+            lambda yes: yes and self.submit(partial(action, item), message, leave=item.current),
         )
 
     def action_close_view(self) -> None:
         if (item := self.managed_selection()) and item.tabs:
             if item.kind == "tmux":
                 # Kitty can keep the overlay alive after its tmux parent exits. Dismiss it with that view.
-                self.submit(
-                    partial(self.backend.close, item),
-                    "tmux client detached.",
-                    leave=item.current,
-                )
+                self.submit(partial(self.backend.close, item), "tmux client detached.", leave=item.current)
             else:
                 self.confirm(
                     item,

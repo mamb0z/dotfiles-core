@@ -7,9 +7,9 @@ local focused, stand_in
 
 --- True when a file is open next to the agent; sidebars such as the explorer do not count.
 local function has_file(tab)
-	return vim.iter(vim.api.nvim_tabpage_list_wins(tab)):any(function(win)
-		return vim.fn.win_gettype(win) == "" and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
-	end)
+	return vim.iter(vim.api.nvim_tabpage_list_wins(tab)):any(
+		function(win) return vim.fn.win_gettype(win) == "" and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == "" end
+	)
 end
 
 --- One tab always has to remain, so when an agent's is the last one, bring back the
@@ -17,9 +17,7 @@ end
 local function open_last_file()
 	local last
 	for _, info in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
-		if vim.bo[info.bufnr].buftype == "" and (not last or info.lastused > last.lastused) then
-			last = info
-		end
+		if vim.bo[info.bufnr].buftype == "" and (not last or info.lastused > last.lastused) then last = info end
 	end
 	vim.api.nvim_open_tabpage(last and last.bufnr or vim.api.nvim_create_buf(true, false), true, {})
 end
@@ -30,9 +28,7 @@ function M.attach(terminal)
 	local toggle = terminal.toggle
 
 	function terminal:open_win()
-		if self:is_open() or not self.buf then
-			return
-		end
+		if self:is_open() or not self.buf then return end
 		-- Stay on the code tab here; Sidekick moves to the agent when focus is wanted.
 		local tab = vim.api.nvim_open_tabpage(self.buf, false, {})
 		self.win = vim.api.nvim_tabpage_get_win(tab)
@@ -53,9 +49,7 @@ function M.attach(terminal)
 	-- The original closes only the agent's window. An explorer in the same tab then stayed
 	-- behind on its own, and the last tab never closed, so the next open made a second one.
 	function terminal:hide()
-		if not self:is_open() then
-			return self
-		end
+		if not self:is_open() then return self end
 		local tab = vim.api.nvim_win_get_tabpage(self.win)
 		local here = tab == vim.api.nvim_get_current_tabpage()
 		if has_file(tab) then
@@ -69,17 +63,13 @@ function M.attach(terminal)
 			vim.cmd(vim.api.nvim_tabpage_get_number(tab) .. "tabclose")
 		end
 		-- An agent can also close while the user is typing in another tab; leave that alone.
-		if here then
-			vim.cmd.stopinsert()
-		end
+		if here then vim.cmd.stopinsert() end
 		self.win = nil
 		return self
 	end
 
 	function terminal:blur()
-		if not self:is_focused() then
-			return
-		end
+		if not self:is_focused() then return end
 		-- Return to the tab the agent was opened from; with no such tab, stay put.
 		pcall(vim.cmd.tabnext, "#")
 		vim.cmd.stopinsert()
@@ -88,11 +78,7 @@ function M.attach(terminal)
 	-- Sidekick's own keys call the original methods, so point them at the ones above.
 	for _, key in pairs(terminal.opts.keys) do
 		local action = key and key[2]
-		if action == "hide" or action == "blur" then
-			key[2] = function(self)
-				self[action](self)
-			end
-		end
+		if action == "hide" or action == "blur" then key[2] = function(self) self[action](self) end end
 	end
 
 	-- A picker used from the agent's tab opens its file in the agent's window. Hand that
@@ -113,9 +99,7 @@ end
 function M.describe(win)
 	local sidekick = package.loaded["sidekick.cli.terminal"]
 	for _, terminal in pairs(sidekick and sidekick.terminals or {}) do
-		if terminal.win == win then
-			return terminal.tool.name .. " in " .. vim.fs.basename(terminal.cwd)
-		end
+		if terminal.win == win then return terminal.tool.name .. " in " .. vim.fs.basename(terminal.cwd) end
 	end
 end
 
@@ -124,9 +108,7 @@ end
 function M.title(tab)
 	local sidekick = package.loaded["sidekick.cli.terminal"]
 	for _, terminal in pairs(sidekick and sidekick.terminals or {}) do
-		if terminal:is_open() and vim.api.nvim_win_get_tabpage(terminal.win) == tab then
-			return terminal.tool.name
-		end
+		if terminal:is_open() and vim.api.nvim_win_get_tabpage(terminal.win) == tab then return terminal.tool.name end
 	end
 end
 
@@ -135,9 +117,7 @@ local function find_terminal(name, cwd)
 	for _, terminal in pairs(require("sidekick.cli.terminal").terminals) do
 		if terminal.tool.name == name and terminal.cwd == cwd then
 			-- Switching projects wipes the buffer slightly before its process ends.
-			if terminal:is_running() and terminal:buf_valid() then
-				return terminal
-			end
+			if terminal:is_running() and terminal:buf_valid() then return terminal end
 			-- It failed to start and left its message up, or lost its buffer; start over.
 			terminal:close()
 		end
@@ -152,17 +132,12 @@ function M.toggle(name)
 	local terminal = find_terminal(name, session.cwd())
 	if terminal then
 		terminal:toggle()
-		if terminal:is_open() then
-			terminal:focus()
-		end
+		if terminal:is_open() then terminal:focus() end
 		return
 	end
 
 	local tool = require("sidekick.config").get_tool(name)
-	if vim.fn.executable(tool.cmd[1]) == 0 then
-		require("sidekick.cli.ui.select").on_missing(tool)
-		return
-	end
+	if vim.fn.executable(tool.cmd[1]) == 0 then return require("sidekick.cli.ui.select").on_missing(tool) end
 	-- Sidekick normally loads its tmux support while listing agents, which this skips.
 	session.setup()
 	-- tmux reattaches here if an earlier Neovim left this project's agent running.
@@ -179,29 +154,23 @@ function M.capture()
 end
 
 local function restore_tab(tab)
-	if type(tab) ~= "table" or type(tab.name) ~= "string" or type(tab.cwd) ~= "string" then
-		return
-	end
+	if type(tab) ~= "table" or type(tab.name) ~= "string" or type(tab.cwd) ~= "string" then return end
 	local terminal = find_terminal(tab.name, tab.cwd)
 	if terminal then
 		terminal:open_win()
-	else
-		local sessions = require("sidekick.cli.session")
-		sessions.setup()
-		local tool = require("sidekick.config").tools()[tab.name]
-		if not tool then
-			return
-		end
-		local session = sessions.new({ tool = tab.name, cwd = tab.cwd })
-		-- Only reopen a chat that is still running; after a reboot this would otherwise
-		-- start a new, empty agent that nobody asked for.
-		if vim.system({ "tmux", "has-session", "-t", "=" .. session.sid }):wait().code ~= 0 then
-			return
-		end
-		require("sidekick.cli.state").attach({ tool = tool, session = session }, { show = true, focus = false })
-		terminal = find_terminal(tab.name, tab.cwd)
+		return terminal
 	end
-	return terminal
+	local sessions = require("sidekick.cli.session")
+	sessions.setup()
+	local tool = require("sidekick.config").tools()[tab.name]
+	if not tool then return end
+	local session = sessions.new({ tool = tab.name, cwd = tab.cwd })
+	-- Only reopen a chat that is still running; after a reboot this would otherwise
+	-- start a new, empty agent that nobody asked for.
+	if vim.system({ "tmux", "has-session", "-t", "=" .. session.sid }):wait().code ~= 0 then return end
+	require("sidekick.cli.state").attach({ tool = tool, session = session }, { show = true, focus = false })
+	-- Attaching registers the terminal, so look it up again to return it.
+	return find_terminal(tab.name, tab.cwd)
 end
 
 function M.restore(saved, on_restored)
@@ -219,12 +188,8 @@ function M.restore(saved, on_restored)
 				active = result
 			end
 		end
-		if active then
-			active:focus()
-		end
-		if on_restored then
-			on_restored()
-		end
+		if active then active:focus() end
+		if on_restored then on_restored() end
 	end)
 end
 
@@ -237,18 +202,12 @@ function M.suspend_for_save()
 	for _, terminal in pairs(sidekick and sidekick.terminals or {}) do
 		if terminal:is_open() then
 			table.insert(suspended, terminal)
-			if terminal:is_focused() then
-				focused = terminal
-			end
+			if terminal:is_focused() then focused = terminal end
 		end
 	end
 	-- Remember them left to right, so a save does not shuffle the tabs.
-	table.sort(suspended, function(a, b)
-		local function position(terminal)
-			return vim.api.nvim_tabpage_get_number(vim.api.nvim_win_get_tabpage(terminal.win))
-		end
-		return position(a) < position(b)
-	end)
+	local function position(agent) return vim.api.nvim_tabpage_get_number(vim.api.nvim_win_get_tabpage(agent.win)) end
+	table.sort(suspended, function(a, b) return position(a) < position(b) end)
 	local tabs = vim.api.nvim_list_tabpages()
 	for _, terminal in ipairs(suspended) do
 		terminal:hide()
@@ -261,17 +220,13 @@ end
 function M.resume_after_save()
 	local terminals, active, extra_tab = suspended, focused, stand_in
 	suspended, focused, stand_in = {}, nil, nil
-	if vim.v.exiting ~= vim.NIL then
-		return
-	end
+	if vim.v.exiting ~= vim.NIL then return end
 	-- Backwards, because each tab opens right after the current one.
 	for index = #terminals, 1, -1 do
 		terminals[index]:open_win()
 	end
 	-- Restore focus after every terminal has its window back.
-	if active then
-		active:focus()
-	end
+	if active then active:focus() end
 	-- Saving should not change which tabs are open.
 	if extra_tab and vim.api.nvim_tabpage_is_valid(extra_tab) then
 		vim.cmd(vim.api.nvim_tabpage_get_number(extra_tab) .. "tabclose")

@@ -12,9 +12,7 @@ if not api_key or api_key == "" then
 	local ok, secret_lines = pcall(vim.fn.readfile, vim.fn.expand("~/.config/ai-gateway/secrets.env"))
 	for _, line in ipairs(ok and secret_lines or {}) do
 		api_key = line:match("^AI_GATEWAY_KEY=(.+)$")
-		if api_key then
-			break
-		end
+		if api_key then break end
 	end
 end
 
@@ -39,9 +37,7 @@ return {
 			notify = false,
 			-- Recheck pauses before a deferred completion can send its inference request.
 			enable_predicates = {
-				function()
-					return not vim.g.ai_completion_disabled and not vim.b.ai_completion_disabled
-				end,
+				function() return not vim.g.ai_completion_disabled and not vim.b.ai_completion_disabled end,
 			},
 			-- The base (not instruct) model speaks the FIM template that ollama's
 			-- OpenAI-compatible /v1/completions endpoint expects.
@@ -52,15 +48,11 @@ return {
 			-- small model fast and inside its useful attention range.
 			context_window = 1024,
 			-- Keep the gateway key in a private file instead of curl's process arguments.
-			curl_extra_args = function()
-				return auth_header and { "-H", "@" .. auth_header } or {}
-			end,
+			curl_extra_args = function() return auth_header and { "-H", "@" .. auth_header } or {} end,
 			provider_options = {
 				openai_fim_compatible = {
 					-- minuet requires a non-empty key; ollama ignores it.
-					api_key = function()
-						return api_key or "ollama"
-					end,
+					api_key = function() return api_key or "ollama" end,
 					name = "Ollama",
 					end_point = gateway_url .. "/v1/completions",
 					model = gateway_model,
@@ -68,21 +60,14 @@ return {
 					-- since curl_extra_args sends it from a file instead.
 					transform = {
 						function(data)
-							if auth_header then
-								data.headers.Authorization = nil
-							end
+							if auth_header then data.headers.Authorization = nil end
 							return data
 						end,
 					},
-					optional = {
-						max_tokens = 64,
-						top_p = 0.9,
-					},
+					optional = { max_tokens = 64, top_p = 0.9 },
 				},
 			},
 		},
-		config = function(_, opts)
-			require("minuet").setup(opts)
-		end,
+		config = function(_, opts) require("minuet").setup(opts) end,
 	},
 }

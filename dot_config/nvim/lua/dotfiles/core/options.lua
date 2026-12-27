@@ -75,18 +75,15 @@ local function apply_file_window_options(buf)
 			-- shifting the code sideways. Reserve it in file windows only. [0] is
 			-- :setlocal, so the global stays "auto" and a plugin panel opened from
 			-- a file window starts from that instead of inheriting an empty gutter.
-			if is_file then
-				vim.wo[win][0].signcolumn = "yes"
-			end
+			if is_file then vim.wo[win][0].signcolumn = "yes" end
 		end
 	end
 end
 vim.api.nvim_create_autocmd({ "BufWinEnter", "FileType" }, {
+
 	group = group,
 	desc = "Wrap and reserve the sign column only in file buffers",
-	callback = function(args)
-		apply_file_window_options(args.buf)
-	end,
+	callback = function(args) apply_file_window_options(args.buf) end,
 })
 
 -- Relative numbers only in the focused window outside insert and cmdline mode;
@@ -95,16 +92,12 @@ vim.api.nvim_create_autocmd({ "BufWinEnter", "FileType" }, {
 -- than the plugin had code. Windows that turned 'number' off (dashboard,
 -- pickers) never get a bare relative column.
 local function relative_numbers(win, on)
-	if vim.api.nvim_win_is_valid(win) then
-		vim.wo[win].relativenumber = on and vim.wo[win].number
-	end
+	if vim.api.nvim_win_is_valid(win) then vim.wo[win].relativenumber = on and vim.wo[win].number end
 end
 vim.api.nvim_create_autocmd({ "BufEnter", "FocusGained", "InsertLeave", "CmdlineLeave", "WinEnter" }, {
 	group = group,
 	desc = "Relative numbers in the focused window",
-	callback = function()
-		relative_numbers(0, vim.api.nvim_get_mode().mode ~= "i")
-	end,
+	callback = function() relative_numbers(0, vim.api.nvim_get_mode().mode ~= "i") end,
 })
 vim.api.nvim_create_autocmd({ "FocusLost", "InsertEnter", "CmdlineEnter" }, {
 	group = group,
@@ -131,9 +124,7 @@ vim.api.nvim_create_autocmd({ "BufLeave", "WinLeave" }, {
 		-- nvim_win_call (Snacks building its explorer split) switches windows and
 		-- back without WinEnter, and a synchronous redraw painted that split half-built.
 		vim.schedule(function()
-			if win ~= vim.api.nvim_get_current_win() then
-				relative_numbers(win, false)
-			end
+			if win ~= vim.api.nvim_get_current_win() then relative_numbers(win, false) end
 		end)
 	end,
 })
@@ -187,11 +178,8 @@ vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
 	callback = function(event)
 		if vim.fn.mode() ~= "c" and vim.bo[event.buf].buftype == "" then
 			-- Returning to the editor checks all files. A local switch checks just the entering file.
-			if event.event == "BufEnter" then
-				vim.cmd.checktime(tostring(event.buf))
-			else
-				vim.cmd.checktime()
-			end
+			-- With no buffer given, checktime looks at every file.
+			vim.cmd.checktime(event.event == "BufEnter" and tostring(event.buf) or nil)
 		end
 	end,
 })
@@ -202,9 +190,7 @@ if not vim.g.neovide then
 		group = group,
 		desc = "Restore the terminal cursor shape on exit",
 		callback = function()
-			if #vim.api.nvim_list_uis() == 0 then
-				return
-			end
+			if #vim.api.nvim_list_uis() == 0 then return end
 
 			vim.o.guicursor = "a:hor20"
 			io.write("\027[4 q")

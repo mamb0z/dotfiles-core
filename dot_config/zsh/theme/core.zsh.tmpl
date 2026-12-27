@@ -11,11 +11,7 @@
 _detect_system_theme() {
   if [[ "$OSTYPE" == darwin* ]]; then
     # macOS writes this key only in dark mode; in light mode it is absent.
-    if defaults read -g AppleInterfaceStyle &>/dev/null; then
-      echo "dark"
-    else
-      echo "light"
-    fi
+    defaults read -g AppleInterfaceStyle &>/dev/null && echo "dark" || echo "light"
     return
   fi
 
@@ -36,9 +32,7 @@ _detect_system_theme() {
 
 # Extract a metadata field from a theme color file header comment
 # Usage: _get_theme_field "color_file_path" "Field"
-_get_theme_field() {
-  grep "^# $2:" "$1" | cut -d: -f2- | tr -d ' '
-}
+_get_theme_field() { grep "^# $2:" "$1" | cut -d: -f2- | tr -d ' '; }
 
 # Every generated key, plus the two former registry keys retained only so a
 # shell reload clears their old values. Keep this synchronized with gogh.zsh.
@@ -54,20 +48,12 @@ _DOTFILES_THEME_KEYS=(
   kitty_theme yazi_flavor
 )
 
-_reset_theme_vars() {
-  unset "${_DOTFILES_THEME_KEYS[@]}"
-}
+_reset_theme_vars() { unset "${_DOTFILES_THEME_KEYS[@]}"; }
 
 # Export when set, unset when not. Never export an empty value: Neovim reads
 # these with `vim.env.X or "default"`, and an empty string is truthy in Lua,
 # which would defeat the fallback.
-_export_or_unset() {
-  if [[ -n "$2" ]]; then
-    export "$1=$2"
-  else
-    unset "$1"
-  fi
-}
+_export_or_unset() { [[ -n "$2" ]] && export "$1=$2" || unset "$1"; }
 
 _load_theme_colors() {
   local theme_name="$1"
@@ -79,7 +65,7 @@ _load_theme_colors() {
   source "$color_file" || return 1
 
   # Separate UI surfaces from ANSI slots; old imported palettes need no migration.
-  local ui_roles ui_line ui_key ui_value
+  local ui_roles ui_line
   # ui-colors.py is a pure function of the eight palette colors below, so its
   # output can only change when the palette file or the script itself does.
   # Caching it keeps a python3 fork -- around 22ms -- out of the startup of
@@ -99,11 +85,8 @@ _load_theme_colors() {
   fi
   # A palette rebuilt under the same name must wake other shells too.
   typeset -g _DOTFILES_THEME_ROLES="$ui_roles"
-  for ui_line in "${(@f)ui_roles}"; do
-    ui_key="${ui_line%%=*}"
-    ui_value="${ui_line#*=}"
-    typeset -g "$ui_key=$ui_value"
-  done
+  # Each line is already a name=value assignment.
+  for ui_line in "${(@f)ui_roles}"; do typeset -g "$ui_line"; done
 
   export _DOTFILES_THEME_NAME="$theme_name"
   export _DOTFILES_THEME_MODE=$(_get_theme_field "$color_file" "Mode")
@@ -119,18 +102,10 @@ _load_theme_colors() {
 }
 
 _theme_color_file() {
-  local theme_name="$1"
-
+  local file="$_DOTFILES_GOGH_THEMES_DIR/$1.sh"
   # State and command arguments become path components, so reject traversal and
   # names outside the format used by generated Gogh themes.
-  [[ "$theme_name" =~ '^[A-Za-z0-9][A-Za-z0-9._-]*$' ]] || return 1
-
-  if [[ -f "$_DOTFILES_GOGH_THEMES_DIR/${theme_name}.sh" ]]; then
-    print -r -- "$_DOTFILES_GOGH_THEMES_DIR/${theme_name}.sh"
-    return 0
-  fi
-
-  return 1
+  [[ "$1" =~ '^[A-Za-z0-9][A-Za-z0-9._-]*$' && -f "$file" ]] && print -r -- "$file"
 }
 
 _ensure_theme_available() {
@@ -145,9 +120,7 @@ _ensure_theme_available() {
 }
 
 # Include the final newline so a truncated config gets repaired.
-_theme_matches() {
-  [[ -f "$1" ]] && cmp -s "$1" <(print -r -- "$2")
-}
+_theme_matches() { [[ -f "$1" ]] && cmp -s "$1" <(print -r -- "$2"); }
 
 # Readers in other processes must see either the old file or the complete new one.
 _theme_write() {

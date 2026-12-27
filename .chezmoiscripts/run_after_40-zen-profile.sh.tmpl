@@ -16,18 +16,12 @@ zen_root="${HOME}/.zen"
 ini="${zen_root}/profiles.ini"
 
 # No profiles.ini means Zen has never run here; it creates one on first launch.
-if [[ ! -f "$ini" ]]; then
-	debug_log "zen" "No Zen profiles.ini at ${ini}, skipping"
-	exit 0
-fi
+if [[ ! -f "$ini" ]]; then debug_log "zen" "No Zen profiles.ini at ${ini}, skipping"; exit 0; fi
 
 typeset -aU profiles
 profiles=(${(f)"$(awk -F= '/^\[Install/{i=1; next} /^\[/{i=0} i && $1=="Default"{print $2}' "$ini")"})
 
-if ((${#profiles} == 0)); then
-	warn_log "zen" "No default Zen profile found in ${ini}"
-	exit 0
-fi
+if ((${#profiles} == 0)); then warn_log "zen" "No default Zen profile found in ${ini}"; exit 0; fi
 
 for rel in "${profiles[@]}"; do
 	profile="${zen_root}/${rel}"

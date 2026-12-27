@@ -33,13 +33,7 @@ function M.new(node, name, heads)
 						})
 					end
 					-- which-key's loop otherwise ends only on <Esc>; q left the Hydra too.
-					list[#list + 1] = {
-						"q",
-						function()
-							opts.loop = false
-						end,
-						desc = "exit",
-					}
+					list[#list + 1] = { "q", function() opts.loop = false end, desc = "exit" }
 					return list
 				end,
 			})

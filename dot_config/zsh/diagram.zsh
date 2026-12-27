@@ -7,10 +7,7 @@ _DIAGRAM_MMDC_SCALE=2
 _diagram_render() {
   local input="$1" output="$2"
   local -a theme_args=()
-  command -v mmdc >/dev/null 2>&1 || {
-    error_log "diagram" "mmdc not found in PATH"
-    return 1
-  }
+  command -v mmdc >/dev/null 2>&1 || { error_log "diagram" "mmdc not found in PATH"; return 1; }
   [[ -n "${_DIAGRAM_MMDC_THEME:-}" ]] && theme_args=(-t "$_DIAGRAM_MMDC_THEME")
   mmdc -i "$input" -o "$output" --backgroundColor "$_DIAGRAM_MMDC_BG" \
     -w "$_DIAGRAM_MMDC_WIDTH" -s "$_DIAGRAM_MMDC_SCALE" "${theme_args[@]}"
@@ -35,10 +32,7 @@ diagram() {
 
     open|view)
       local input="${1:-}" opener
-      [[ -n "$input" ]] || {
-        error_log "diagram" "Usage: diagram $subcmd <file>"
-        return 1
-      }
+      [[ -n "$input" ]] || { error_log "diagram" "Usage: diagram $subcmd <file>"; return 1; }
       # Both desktops use their normal file association, including for Excalidraw files.
       if command -v open >/dev/null 2>&1; then
         opener=open

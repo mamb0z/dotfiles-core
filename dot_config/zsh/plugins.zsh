@@ -36,10 +36,7 @@ _source_zsh_plugin() {
       [[ -n ${_ZSH_PLUGIN_BREW_SHARE+x} ]] || typeset -g _ZSH_PLUGIN_BREW_SHARE="$(brew --prefix)/share"
       root=$_ZSH_PLUGIN_BREW_SHARE
     fi
-    if [[ -f "$root/$name/$file" ]]; then
-      source "$root/$name/$file"
-      return
-    fi
+    if [[ -f "$root/$name/$file" ]]; then source "$root/$name/$file"; return; fi
   done
 }
 

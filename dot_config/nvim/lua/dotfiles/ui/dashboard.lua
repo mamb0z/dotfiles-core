@@ -13,18 +13,14 @@ local function projects()
 	if not projects_cache then
 		local ok, list = pcall(require("project-manager.session").projects)
 		projects_cache = ok and list or {}
-		vim.schedule(function()
-			projects_cache = nil
-		end)
+		vim.schedule(function() projects_cache = nil end)
 	end
 	return projects_cache
 end
 
 -- Kept from the original module: core/autocmds.lua opens the dashboard here.
 function M.show()
-	if not (Snacks and Snacks.dashboard) then
-		return
-	end
+	if not (Snacks and Snacks.dashboard) then return end
 
 	-- Snacks hides the tabline for the dashboard; nothing restores it once a
 	-- real buffer takes over, so remember the value and put it back.
@@ -37,9 +33,7 @@ function M.show()
 		once = true,
 		desc = "Restore showtabline once a real buffer replaces the dashboard",
 		callback = function()
-			if vim.bo.filetype ~= "snacks_dashboard" then
-				vim.o.showtabline = saved_tabline
-			end
+			if vim.bo.filetype ~= "snacks_dashboard" then vim.o.showtabline = saved_tabline end
 		end,
 	})
 end
@@ -49,9 +43,7 @@ local function each_action(callback)
 	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
 		if vim.bo[buf].filetype == "snacks_dashboard" and vim.bo[buf].buftype ~= "terminal" then
 			for _, map in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
-				if map.desc == "Dashboard action" then
-					callback(buf, map)
-				end
+				if map.desc == "Dashboard action" then callback(buf, map) end
 			end
 		end
 	end
@@ -64,9 +56,7 @@ vim.api.nvim_create_autocmd("User", {
 	group = group,
 	pattern = "SnacksDashboardUpdatePre",
 	callback = function()
-		each_action(function(buf, map)
-			pcall(vim.keymap.del, "n", map.lhs, { buffer = buf })
-		end)
+		each_action(function(buf, map) pcall(vim.keymap.del, "n", map.lhs, { buffer = buf }) end)
 	end,
 })
 vim.api.nvim_create_autocmd("User", {
@@ -85,9 +75,7 @@ vim.api.nvim_create_autocmd("User", {
 })
 
 -- Restores the current branch's session, or starts a fresh one without it.
-local function open_root(root)
-	require("project-manager.launch").open_root(root)
-end
+local function open_root(root) require("project-manager.launch").open_root(root) end
 
 local function pick_project()
 	local items = {}
@@ -105,17 +93,11 @@ local function pick_project()
 		title = "Projects",
 		items = items,
 		layout = { preset = "select" },
-		format = function(item)
-			return { { item.name .. "  " }, { item.display, "Comment" } }
-		end,
+		format = function(item) return { { item.name .. "  " }, { item.display, "Comment" } } end,
 		-- Scheduled so the picker is fully closed before the session replaces the layout.
 		confirm = function(picker, item)
 			picker:close()
-			if item then
-				vim.schedule(function()
-					open_root(item.root)
-				end)
-			end
+			if item then vim.schedule(function() open_root(item.root) end) end
 		end,
 	})
 end
@@ -127,53 +109,29 @@ local function home_keys()
 	local cwd_root = header.cwd_root()
 	-- `s` goes straight into the cwd's project, with no second key to confirm.
 	if cwd_root then
-		table.insert(keys, {
-			icon = " ",
-			key = "s",
-			desc = "Open " .. vim.fs.basename(cwd_root),
-			action = function()
-				open_root(cwd_root)
-			end,
-		})
+		local function open() open_root(cwd_root) end
+		table.insert(keys, { icon = " ", key = "s", desc = "Open " .. vim.fs.basename(cwd_root), action = open })
 	end
-	vim.list_extend(keys, {
+	-- Load these modules only when their row is chosen.
+	local function open_directory() require("project-manager.picker").open_directory() end
+	local function recent_files() Snacks.picker.recent() end
+	return vim.list_extend(keys, {
 		{ icon = " ", key = "p", desc = "Find Project", action = pick_project },
-		{
-			icon = " ",
-			key = "o",
-			desc = "Open Directory",
-			action = function()
-				require("project-manager.picker").open_directory()
-			end,
-		},
+		{ icon = " ", key = "o", desc = "Open Directory", action = open_directory },
 		{ icon = " ", key = "n", desc = "New File", action = ":ene | startinsert" },
-		{
-			icon = " ",
-			key = "r",
-			desc = "Recent Files",
-			action = function()
-				Snacks.picker.recent()
-			end,
-		},
+		{ icon = " ", key = "r", desc = "Recent Files", action = recent_files },
 		{ icon = " ", key = "q", desc = "Quit", action = ":qa" },
 	})
-	return keys
 end
 
 local function project_list(limit)
 	local items = {}
 	for _, project in ipairs(projects()) do
-		table.insert(items, {
-			file = project.root,
-			icon = "directory",
-			autokey = true,
-			action = function()
-				open_root(project.root)
-			end,
-		})
-		if #items >= limit then
-			break
-		end
+		table.insert(
+			items,
+			{ file = project.root, icon = "directory", autokey = true, action = function() open_root(project.root) end }
+		)
+		if #items >= limit then break end
 	end
 	return items
 end

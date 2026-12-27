@@ -21,32 +21,17 @@
 -- in compile_commands.json, not a driver to run, so one glob per prefix covers
 -- clang, clang++ and versioned names alike.
 local function clangd_cmd()
-	-- Spelled out: this was the only use of core/path.lua's application() helper.
 	local xcode_clang = "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang*"
-
-	return {
-		"clangd",
-		"--background-index",
-		"--query-driver=" .. xcode_clang .. ",/usr/bin/clang*",
-	}
+	return { "clangd", "--background-index", "--query-driver=" .. xcode_clang .. ",/usr/bin/clang*" }
 end
 
 local function show_ts_references(command, ctx)
 	local client = assert(vim.lsp.get_client_by_id(ctx.client_id))
-	local arguments = command.arguments or {}
-	local file_uri, position, locations = arguments[1], arguments[2], arguments[3]
-	local references = require("dotfiles.lsp.references")
-	local quickfix_items = vim.lsp.util.locations_to_items(locations or {}, client.offset_encoding)
-
-	vim.lsp.util.show_document({
-		uri = file_uri,
-		range = {
-			start = position,
-			["end"] = position,
-		},
-	}, client.offset_encoding)
-
-	references.open_items(quickfix_items, command.title)
+	local uri, position, locations = unpack(command.arguments or {})
+	local range = { start = position, ["end"] = position }
+	local items = vim.lsp.util.locations_to_items(locations or {}, client.offset_encoding)
+	vim.lsp.util.show_document({ uri = uri, range = range }, client.offset_encoding)
+	require("dotfiles.lsp.references").open_items(items, command.title)
 end
 
 return {
@@ -63,29 +48,20 @@ return {
 					local client = vim.lsp.get_client_by_id(ev.data.client_id)
 					if client then
 						-- ty owns Python hover; Ruff contributes lint fixes and import actions.
-						if client.name == "ruff" then
-							client.server_capabilities.hoverProvider = false
-						end
+						if client.name == "ruff" then client.server_capabilities.hoverProvider = false end
 						common.on_attach(client, ev.buf)
-						if client.name == "jdtls" then
-							require("dotfiles.lsp.java.navigation").on_attach(ev.buf)
-						end
+						if client.name == "jdtls" then require("dotfiles.lsp.java.navigation").on_attach(ev.buf) end
 					end
 				end,
 			})
 		end,
 		config = function()
-			vim.lsp.config("*", {
-				capabilities = require("blink.cmp").get_lsp_capabilities(),
-			})
+			vim.lsp.config("*", { capabilities = require("blink.cmp").get_lsp_capabilities() })
 
-			vim.lsp.config("ts_ls", {
-				commands = {
-					["editor.action.showReferences"] = show_ts_references,
-				},
-			})
+			vim.lsp.config("ts_ls", { commands = { ["editor.action.showReferences"] = show_ts_references } })
 
 			vim.lsp.config("clangd", {
+
 				cmd = clangd_cmd(),
 				root_markers = {
 					".clangd",
@@ -117,9 +93,7 @@ return {
 					local fname = vim.api.nvim_buf_get_name(bufnr)
 					if #vim.lsp.get_clients({ name = "rust_analyzer" }) == 0 then
 						for _, dir in ipairs(rust_library_dirs()) do
-							if vim.fs.relpath(dir, fname) then
-								return
-							end
+							if vim.fs.relpath(dir, fname) then return end
 						end
 					end
 					default_rust_root_dir(bufnr, on_dir)
@@ -147,9 +121,7 @@ return {
 			-- toolchain, pinned as a component in mise. A Mason copy of it would never
 			-- be reached anyway: lspconfig spawns a bare `rust-analyzer` and Mason's bin
 			-- is appended to PATH, so ~/.cargo/bin resolves first.
-			vim.lsp.enable("clangd")
-			vim.lsp.enable("rust_analyzer")
-			vim.lsp.enable("sourcekit")
+			vim.lsp.enable({ "clangd", "rust_analyzer", "sourcekit" })
 
 			require("mason-lspconfig").setup({
 				ensure_installed = {

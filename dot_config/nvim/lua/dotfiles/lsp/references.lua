@@ -25,14 +25,11 @@ end
 -- Locations a server hands us directly, rather than ones we requested --
 -- ts_ls' `editor.action.showReferences` command (see plugins/lsp/masonlsp.lua).
 function M.open_items(items, title)
-	if not items or vim.tbl_isempty(items) then
-		vim.notify("No references found", vim.log.levels.INFO)
-		return false
-	end
+	-- Say so rather than opening an empty list.
+	if not items or vim.tbl_isempty(items) then return vim.notify("No references found", vim.log.levels.INFO) end
 
 	vim.fn.setqflist({}, " ", { title = title or "References", items = items })
 	Snacks.picker.qflist()
-	return true
 end
 
 return M

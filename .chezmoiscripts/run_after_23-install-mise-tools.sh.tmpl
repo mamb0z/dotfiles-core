@@ -43,10 +43,7 @@ $missing_output"
 # Log mise's own output on failure instead of discarding it: a runtime that
 # fails to build is the kind of thing that otherwise goes unnoticed until
 # something reaches for the binary much later.
-if ! output=$(mise install 2>&1); then
-	error_log "mise" "mise install failed: ${output}"
-	exit 1
-fi
+if ! output=$(mise install 2>&1); then error_log "mise" "mise install failed: ${output}"; exit 1; fi
 
 debug_log "mise" "${output}"
 info_log "mise" "mise runtime install complete"

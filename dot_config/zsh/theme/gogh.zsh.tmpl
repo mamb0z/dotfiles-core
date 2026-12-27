@@ -2,10 +2,7 @@
 # Gogh catalog browser and importer
 
 _gogh_require_command() {
-  if ! command -v "$1" &>/dev/null; then
-    error_log "theme" "Gogh import requires '$1' on PATH"
-    return 1
-  fi
+  if ! command -v "$1" &>/dev/null; then error_log "theme" "Gogh import requires '$1' on PATH"; return 1; fi
 }
 
 # Validate the same fields when caching the catalog and when importing a selection.
@@ -50,9 +47,7 @@ _gogh_fetch_catalog() {
     "$_DOTFILES_GOGH_CATALOG_URL" \
     && _gogh_validate_catalog "$temp_file"; then
     chmod 600 "$temp_file" 2>/dev/null
-    if mv -f "$temp_file" "$catalog_file"; then
-      return 0
-    fi
+    mv -f "$temp_file" "$catalog_file" && return 0
   fi
 
   rm -f -- "$temp_file"
@@ -93,12 +88,10 @@ _gogh_import_index() {
   local name mode slug theme_name target_file temp_file
   local -a palette
 
-  [[ "$index" == <-> ]] || {
-    error_log "theme" "Gogh returned an invalid selection"
-    return 1
-  }
+  [[ "$index" == <-> ]] || { error_log "theme" "Gogh returned an invalid selection"; return 1; }
 
-  # Valid names and colors contain no line breaks, so each output line is one field.
+  # Valid names and colors contain no line breaks, so each output line is one field:
+  # a name, a variant and eighteen colors.
   local record
   record=$(jq -er --argjson index "$index" "$_gogh_record_filter"'
     .[$index] | select(valid_theme) | .name, (.variant | ascii_downcase), colors[]
@@ -109,11 +102,6 @@ _gogh_import_index() {
   palette=("${(@f)record}")
   [[ ${#palette} -eq 20 ]] || {
     error_log "theme" "Selected Gogh palette has an unexpected field count"
-    return 1
-  }
-  # One selection supplies a name, variant and eighteen colors.
-  (( $#palette == 20 )) || {
-    error_log "theme" "Selected Gogh palette is incomplete or ambiguous"
     return 1
   }
   name=$palette[1]
@@ -137,30 +125,18 @@ _gogh_import_index() {
   }
 
   {
-    printf '# Theme: %s\n' "$theme_name"
-    printf '# Mode: %s\n' "$mode"
-    printf '# Source: Gogh (%s)\n\n' "$name"
-
-    printf 'gogh_theme=1\n'
-    printf 'gogh_format=2\n\n'
-    printf '# Terminal colors\n'
-    printf 'bg="%s"\nfg="%s"\n\n' "$palette[1]" "$palette[2]"
-
-    printf '# Normal ANSI colors\n'
-    printf 'black="%s"\nred="%s"\ngreen="%s"\nyellow="%s"\n' \
-      "$palette[3]" "$palette[4]" "$palette[5]" "$palette[6]"
-    printf 'blue="%s"\nmagenta="%s"\ncyan="%s"\nwhite="%s"\n\n' \
-      "$palette[7]" "$palette[8]" "$palette[9]" "$palette[10]"
-
-    printf '# Bright ANSI colors\n'
-    printf 'bright_black="%s"\nbright_red="%s"\nbright_green="%s"\nbright_yellow="%s"\n' \
-      "$palette[11]" "$palette[12]" "$palette[13]" "$palette[14]"
-    printf 'bright_blue="%s"\nbright_magenta="%s"\nbright_cyan="%s"\nbright_white="%s"\n\n' \
-      "$palette[15]" "$palette[16]" "$palette[17]" "$palette[18]"
+    # printf fills the placeholders in catalog order: background, foreground, then ANSI 0-15.
+    printf '# Theme: %s\n# Mode: %s\n# Source: Gogh (%s)\n\n' "$theme_name" "$mode" "$name"
+    printf 'gogh_theme=1\ngogh_format=2\n\n'
+    printf '# Terminal colors\nbg="%s"\nfg="%s"\n\n' "${(@)palette[1,2]}"
+    printf '# Normal ANSI colors\nblack="%s"\nred="%s"\ngreen="%s"\nyellow="%s"\n' "${(@)palette[3,6]}"
+    printf 'blue="%s"\nmagenta="%s"\ncyan="%s"\nwhite="%s"\n\n' "${(@)palette[7,10]}"
+    printf '# Bright ANSI colors\nbright_black="%s"\nbright_red="%s"\nbright_green="%s"\n' "${(@)palette[11,13]}"
+    printf 'bright_yellow="%s"\nbright_blue="%s"\nbright_magenta="%s"\n' "${(@)palette[14,16]}"
+    printf 'bright_cyan="%s"\nbright_white="%s"\n\n' "${(@)palette[17,18]}"
 
     # The shared compiler supplies UI and prompt roles even for older imports.
-    printf '# Generated app adapters\n'
-    printf 'nvim_background="%s"\n' "$mode"
+    printf '# Generated app adapters\nnvim_background="%s"\n' "$mode"
     # Publish the fixed app mappings in the same checked write as the palette.
     printf '%s\n' 'nvim_colorscheme="dotfiles-gogh"' 'nvim_lualine="dotfiles-gogh"' 'bat_theme="ansi"' 'eza_theme="default"'
   } >| "$temp_file" || {

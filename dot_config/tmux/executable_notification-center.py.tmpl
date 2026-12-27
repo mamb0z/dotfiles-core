@@ -7,15 +7,7 @@ import subprocess
 import sys
 
 bell_windows = subprocess.run(
-    [
-        "tmux",
-        "list-windows",
-        "-a",
-        "-f",
-        "#{window_bell_flag}",
-        "-F",
-        "#{session_name}:#{window_index}\t#{pane_title}",
-    ],
+    ["tmux", "list-windows", "-a", "-f", "#{window_bell_flag}", "-F", "#{session_name}:#{window_index}\t#{pane_title}"],
     capture_output=True,
     text=True,
 ).stdout.rstrip("\n")
@@ -36,10 +28,6 @@ for i, row in enumerate(bell_windows.split("\n"), start=1):
     shortcut = str(i) if i <= 9 else ""
     show_title = not any(fnmatch.fnmatchcase(title, pat) for pat in IGNORE_PATTERNS)
     win_label = f" {title}" if show_title else ""
-    args += [
-        f"{shortcut}  {target}{win_label}",
-        shortcut,
-        f"switch-client -t '{target}'",
-    ]
+    args += [f"{shortcut}  {target}{win_label}", shortcut, f"switch-client -t '{target}'"]
 
 subprocess.run(["tmux", "display-menu"] + args)

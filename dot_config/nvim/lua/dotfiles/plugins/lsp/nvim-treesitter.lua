@@ -44,9 +44,7 @@ return {
 				pattern = "*",
 				callback = function(args)
 					local ok = pcall(vim.treesitter.start, args.buf)
-					if not ok then
-						return
-					end
+					if not ok then return end
 					-- Every window showing this buffer, not the current one: FileType
 					-- also fires for buffers loaded off-screen (session restore, previews).
 					for _, win in ipairs(vim.fn.win_findbuf(args.buf)) do
@@ -66,15 +64,9 @@ return {
 		"nvim-treesitter/nvim-treesitter-textobjects",
 		branch = "main",
 		dependencies = { "nvim-treesitter/nvim-treesitter" },
-		init = function()
-			vim.g.no_plugin_maps = true
-		end,
+		init = function() vim.g.no_plugin_maps = true end,
 		config = function()
-			require("nvim-treesitter-textobjects").setup({
-				select = {
-					lookahead = true,
-				},
-			})
+			require("nvim-treesitter-textobjects").setup({ select = { lookahead = true } })
 
 			local select = require("nvim-treesitter-textobjects.select")
 			local move = require("nvim-treesitter-textobjects.move")
@@ -85,9 +77,7 @@ return {
 				return function()
 					-- Without a parser the plugin scores an empty range and throws;
 					-- a missing language should just make the motion a no-op.
-					if not vim.treesitter.get_parser(0, nil, { error = false }) then
-						return
-					end
+					if not vim.treesitter.get_parser(0, nil, { error = false }) then return end
 					action(query, "textobjects")
 				end
 			end

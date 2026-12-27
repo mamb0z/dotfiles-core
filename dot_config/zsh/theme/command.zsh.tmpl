@@ -58,20 +58,13 @@ _apply_theme() {
               "{{ .chezmoi.homeDir }}/.claude/themes/dotfiles.json" )
     [[ -f "$dir/starship.toml" ]] && outputs+=( "$_DOTFILES_THEME_CACHE_DIR/starship.toml" )
     [[ -f "$dir/eza/eza-themes/themes/default.yml" ]] && outputs+=( "$dir/eza/theme.yml" )
-    for output in "${outputs[@]}"; do
-      [[ -s "$output" ]] || { skip_disk=0; break; }
-    done
+    for output in "${outputs[@]}"; do [[ -s "$output" ]] || { skip_disk=0; break; }; done
   fi
   for f in "$_theme_dir/apps"/*.zsh; do
     [[ -f "$f" ]] || continue
-    if (( skip_disk )) && (( ! ${_DOTFILES_THEME_SHELL_ADAPTERS[(Ie)${f:t}]} )); then
-      continue
-    fi
+    if (( skip_disk )) && (( ! ${_DOTFILES_THEME_SHELL_ADAPTERS[(Ie)${f:t}]} )); then continue; fi
     # tmux now reports write failures like the other adapters.
-    if ! source "$f"; then
-      warn_log "theme" "Failed adapter: ${f:t}"
-      failed=1
-    fi
+    if ! source "$f"; then warn_log "theme" "Failed adapter: ${f:t}"; failed=1; fi
   done
 
   # Only record a clean run, so a failed adapter is retried by the next shell
@@ -95,11 +88,8 @@ _apply_theme_for() {
   _apply_theme
   local apply_status=$?
 
-  if [[ -n "$previous_reason" ]]; then
-    export _DOTFILES_THEME_APPLY_REASON="$previous_reason"
-  else
-    unset _DOTFILES_THEME_APPLY_REASON
-  fi
+  # An outer apply keeps its own reason; otherwise the variable goes away again.
+  _export_or_unset _DOTFILES_THEME_APPLY_REASON "$previous_reason"
   return $apply_status
 }
 
@@ -110,9 +100,7 @@ _theme_publish() {
   [[ -f "$_DOTFILES_THEME_ACTIVE" ]] && active="$(< "$_DOTFILES_THEME_ACTIVE")"
   lines=("${(@f)active}")
   previous="${lines[2]:--}"
-  if [[ -n "$lines[1]" && "$lines[1]" != "$_DOTFILES_THEME_NAME" ]]; then
-    previous="$lines[1]"
-  fi
+  if [[ -n "$lines[1]" && "$lines[1]" != "$_DOTFILES_THEME_NAME" ]]; then previous="$lines[1]"; fi
   snapshot="$_DOTFILES_THEME_NAME
 $previous
 $_DOTFILES_THEME_MODE
@@ -121,9 +109,7 @@ $_DOTFILES_THEME_ROLES"
   for key in bg fg black red green yellow blue magenta cyan white bright_{black,red,green,yellow,blue,magenta,cyan,white}; do
     snapshot+=$'\n'"${key}=${(P)key}"
   done
-  if [[ "$snapshot" != "$active" ]]; then
-    _theme_write "$_DOTFILES_THEME_ACTIVE" "$snapshot" || return 1
-  fi
+  if [[ "$snapshot" != "$active" ]]; then _theme_write "$_DOTFILES_THEME_ACTIVE" "$snapshot" || return 1; fi
   typeset -g _DOTFILES_THEME_SNAPSHOT="$snapshot"
   _apply_theme_for "$reason"
 }
@@ -135,9 +121,7 @@ _theme_sync_shell() {
   active="$(< "$_DOTFILES_THEME_ACTIVE")"
   [[ "$active" != "$_DOTFILES_THEME_SNAPSHOT" ]] || return 0
   _load_theme_colors "${active%%$'\n'*}" || return 1
-  for f in "${_DOTFILES_THEME_SHELL_ADAPTERS[@]}"; do
-    source "$_theme_dir/apps/$f" || return 1
-  done
+  for f in "${_DOTFILES_THEME_SHELL_ADAPTERS[@]}"; do source "$_theme_dir/apps/$f" || return 1; done
   typeset -g _DOTFILES_THEME_SNAPSHOT="$active"
 }
 
@@ -160,10 +144,7 @@ theme() {
   local arg="${1:-}" theme_name="" REPLY="" active
   local -a lines
   local usage="Usage: theme [name|refresh|reset|status|previous|favorite|unfavorite|favorites]"
-  if (( $# > 1 )); then
-    error_log theme "$usage"
-    return 1
-  fi
+  if (( $# > 1 )); then error_log theme "$usage"; return 1; fi
 
   case "$arg" in
     status)

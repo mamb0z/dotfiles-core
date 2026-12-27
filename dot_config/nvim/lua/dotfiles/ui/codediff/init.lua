@@ -3,9 +3,7 @@ local M = {}
 -- A newly opened review can exclude itself when checking for an existing tab.
 function M.find_review(exclude)
 	for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
-		if tab ~= exclude and vim.t[tab].codediff_mode == "explorer" then
-			return tab
-		end
+		if tab ~= exclude and vim.t[tab].codediff_mode == "explorer" then return tab end
 	end
 end
 
@@ -25,14 +23,10 @@ local function navigate_file(direction)
 		end
 		-- Selection can replace editor windows. Refocus once after the final step.
 		vim.schedule(function()
-			if vim.api.nvim_get_current_tabpage() ~= tab then
-				return
-			end
+			if vim.api.nvim_get_current_tabpage() ~= tab then return end
 			local session = lifecycle.get_session(tab)
 			local editor = session and session.modified_win
-			if editor and vim.api.nvim_win_is_valid(editor) then
-				vim.api.nvim_set_current_win(editor)
-			end
+			if editor and vim.api.nvim_win_is_valid(editor) then vim.api.nvim_set_current_win(editor) end
 		end)
 	end
 end
@@ -53,21 +47,14 @@ function M.toggle_layout()
 	local lifecycle = require("codediff.ui.lifecycle")
 	local tab = vim.api.nvim_get_current_tabpage()
 	local session = lifecycle.get_session(tab)
-	if not session then
-		vim.notify("Open a CodeDiff view before changing its layout", vim.log.levels.INFO)
-		return
-	end
-	if session.result_win then
-		vim.notify("Merge views require the side-by-side layout", vim.log.levels.INFO)
-		return
-	end
+	-- Explain why nothing happened instead of failing silently.
+	if not session then return vim.notify("Open a CodeDiff view before changing its layout", vim.log.levels.INFO) end
+	if session.result_win then return vim.notify("Merge views require the side-by-side layout", vim.log.levels.INFO) end
 
 	require("codediff.ui.view").toggle_layout(tab)
 	local updated = lifecycle.get_session(tab)
-	if updated then
-		-- Remember this tab's explicit choice so resize and TabEnter hooks preserve it.
-		vim.api.nvim_tabpage_set_var(tab, "codediff_layout", updated.layout)
-	end
+	-- Remember this tab's explicit choice so resize and TabEnter hooks preserve it.
+	if updated then vim.t[tab].codediff_layout = updated.layout end
 end
 
 -- The <leader>h mode's heads inside a diff tab, beside the navigation actions
@@ -117,9 +104,7 @@ end
 local mode = require("dotfiles.ui.modal").new("<F34>", "CodeDiff", heads)
 
 function M.activate()
-	if vim.t.codediff_view then
-		mode()
-	end
+	if vim.t.codediff_view then mode() end
 end
 
 return M

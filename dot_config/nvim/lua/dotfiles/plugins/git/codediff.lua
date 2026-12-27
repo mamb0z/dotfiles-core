@@ -5,9 +5,7 @@ local function preferred_layout()
 end
 
 local function adjust_layout()
-	if not package.loaded.codediff then
-		return
-	end
+	if not package.loaded.codediff then return end
 	local tab = vim.api.nvim_get_current_tabpage()
 	-- A manual toggle belongs to its review tab; otherwise resizing would
 	-- immediately replace the user's choice with the width-based default.
@@ -49,36 +47,30 @@ return {
 	end,
 	init = function()
 		-- Match the Git-hunk prefix in read-only revision buffers and explorer panes too.
-		vim.keymap.set("n", "<leader>h", function()
-			require("dotfiles.ui.codediff").activate()
-		end, {
+		vim.keymap.set("n", "<leader>h", function() require("dotfiles.ui.codediff").activate() end, {
 			desc = "CodeDiff navigation",
 			nowait = true,
 		})
 		local group = vim.api.nvim_create_augroup("ProjectCodeDiffTabs", { clear = true })
 		-- Recheck hidden diff tabs when revisited, as well as the visible tab after resizing.
-		vim.api.nvim_create_autocmd({ "VimResized", "TabEnter" }, {
-			group = group,
-			callback = function()
-				vim.schedule(adjust_layout)
-			end,
-		})
+		vim.api.nvim_create_autocmd(
+			{ "VimResized", "TabEnter" },
+			{ group = group, callback = vim.schedule_wrap(adjust_layout) }
+		)
 		-- Lifecycle events make the close shortcut safe in ordinary tabs.
 		vim.api.nvim_create_autocmd("User", {
 			group = group,
 			pattern = "CodeDiffOpen",
 			callback = function(event)
-				vim.api.nvim_tabpage_set_var(event.data.tabpage, "codediff_view", true)
 				-- Whole-repository reviews share one tab; file views identify the code being compared.
-				local tab = event.data.tabpage
-				local mode = event.data.mode
-				vim.api.nvim_tabpage_set_var(tab, "codediff_mode", mode)
+				local tab, mode = event.data.tabpage, event.data.mode
+				-- A standalone diff is named after the file it opened with.
 				local filename = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":t")
-				vim.api.nvim_tabpage_set_var(
-					tab,
-					"tabname",
-					mode == "explorer" and "DiffWhole" or mode == "history" and "File History" or "d " .. filename
-				)
+				vim.t[tab].codediff_view = true
+				vim.t[tab].codediff_mode = mode
+				vim.t[tab].tabname = mode == "explorer" and "DiffWhole"
+					or mode == "history" and "File History"
+					or "d " .. filename
 				if mode == "explorer" then
 					local other = require("dotfiles.ui.codediff").find_review(tab)
 					if other then
@@ -97,12 +89,13 @@ return {
 			group = group,
 			pattern = "CodeDiffClose",
 			callback = function(event)
-				if vim.api.nvim_tabpage_is_valid(event.data.tabpage) then
-					vim.api.nvim_tabpage_set_var(event.data.tabpage, "codediff_view", false)
+				local tab = event.data.tabpage
+				if vim.api.nvim_tabpage_is_valid(tab) then
+					vim.t[tab].codediff_view = false
 					-- Clear ownership and its layout preference together when a view closes.
-					pcall(vim.api.nvim_tabpage_del_var, event.data.tabpage, "codediff_mode")
-					pcall(vim.api.nvim_tabpage_del_var, event.data.tabpage, "codediff_layout")
-					pcall(vim.api.nvim_tabpage_del_var, event.data.tabpage, "tabname")
+					vim.t[tab].codediff_mode = nil
+					vim.t[tab].codediff_layout = nil
+					vim.t[tab].tabname = nil
 				end
 			end,
 		})

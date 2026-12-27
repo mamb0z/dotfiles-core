@@ -33,10 +33,7 @@ with tempfile.TemporaryDirectory(prefix="yazi-cwd.") as directory:
             # rpc instead of `cmux send`, which would expand backslashes in the path.
             cmux = os.environ.get("CMUX_BUNDLED_CLI_PATH", "cmux")
             params = {"surface_id": cmux_target_id, "text": f" {command}\n"}
-            subprocess.run(
-                [cmux, "rpc", "surface.send_text", json.dumps(params)],
-                stdout=subprocess.DEVNULL,
-            )
+            subprocess.run([cmux, "rpc", "surface.send_text", json.dumps(params)], stdout=subprocess.DEVNULL)
         elif kitty_target_id:
             # remote-context.py captures the exact underlying shell before
             # Yazi starts. --stdin avoids escape-sequence interpretation of

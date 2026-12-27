@@ -14,9 +14,7 @@ end
 local function capture_breakpoints()
 	local breakpoints = breakpoint_api()
 	local saved = {}
-	if not breakpoints then
-		return { files = saved }
-	end
+	if not breakpoints then return { files = saved } end
 
 	for bufnr, entries in pairs(breakpoints.get()) do
 		local filename = vim.api.nvim_buf_is_valid(bufnr) and vim.api.nvim_buf_get_name(bufnr) or ""
@@ -41,24 +39,17 @@ local function capture_ui()
 	state.watches = {}
 
 	local watches = watches_api()
-	if not watches then
-		return state
-	end
+	if not watches then return state end
 	for _, watch in ipairs(watches.get()) do
 		-- Copy only documented fields so evaluation results never enter the session file.
-		state.watches[#state.watches + 1] = {
-			expression = watch.expression,
-			expanded = watch.expanded == true,
-		}
+		state.watches[#state.watches + 1] = { expression = watch.expression, expanded = watch.expanded == true }
 	end
 	return state
 end
 
 local function restore_breakpoints(state)
 	local breakpoints = breakpoint_api()
-	if not breakpoints then
-		return
-	end
+	if not breakpoints then return end
 
 	breakpoints.clear()
 	for filename, entries in pairs(type(state.files) == "table" and state.files or {}) do
@@ -88,9 +79,7 @@ local function restore_ui(state)
 		for _, watch in ipairs(type(state.watches) == "table" and state.watches or {}) do
 			if type(watch.expression) == "string" and watch.expression ~= "" then
 				watches.add(watch.expression)
-				if watch.expanded then
-					watches.toggle_expand(#watches.get())
-				end
+				if watch.expanded then watches.toggle_expand(#watches.get()) end
 			end
 		end
 	end
@@ -98,20 +87,13 @@ local function restore_ui(state)
 	require("dotfiles.ui.dap").restore(state)
 end
 
-function M.capture()
-	return {
-		breakpoints = capture_breakpoints(),
-		ui = capture_ui(),
-	}
-end
+function M.capture() return { breakpoints = capture_breakpoints(), ui = capture_ui() } end
 
 function M.restore(state, on_restored)
 	-- An empty slice clears the previous project's breakpoints and watches.
 	restore_breakpoints(type(state.breakpoints) == "table" and state.breakpoints or {})
 	restore_ui(type(state.ui) == "table" and state.ui or {})
-	if on_restored then
-		on_restored()
-	end
+	if on_restored then on_restored() end
 end
 
 return M

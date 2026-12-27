@@ -8,7 +8,5 @@ return {
 	event = "VeryLazy",
 	opts = {},
 	-- A function, so importing this spec never loads the key data.
-	keys = function()
-		return require("dotfiles.keymaps.specs").flash
-	end,
+	keys = function() return require("dotfiles.keymaps.specs").flash end,
 }

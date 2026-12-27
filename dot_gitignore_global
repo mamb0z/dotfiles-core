@@ -36,7 +36,6 @@ $RECYCLE.BIN/
 .idea/
 *.swp
 *.swo
-*~
 .project
 .classpath
 .c9/
@@ -47,8 +46,7 @@ $RECYCLE.BIN/
 .vimrc.local
 .nvimrc.local
 
-# JetBrains
-.idea/
+# JetBrains (.idea/ is listed with the editors above)
 *.iml
 *.iws
 *.ipr
@@ -64,7 +62,7 @@ out/
 *.code-workspace
 .history/
 
-# Vim
+# Vim (backups ending in ~ are already covered under Linux)
 [._]*.s[a-v][a-z]
 [._]*.sw[a-p]
 [._]s[a-rt-v][a-z]
@@ -77,7 +75,6 @@ tags
 [._]*.un~
 
 # Emacs
-*~
 \#*\#
 /.emacs.desktop
 /.emacs.desktop.lock
@@ -90,7 +87,6 @@ tramp
 *.tmlanguage.cache
 *.tmPreferences.cache
 *.stTheme.cache
-*.sublime-workspace
 sftp-config.json
 Package Control.last-run
 Package Control.ca-list

@@ -17,6 +17,8 @@ local project_info = require("project-manager.info")
 local project_reset = require("project-manager.reset")
 local project_state = require("project-manager.state")
 local project_root = require("project-manager.root")
+-- These keys do nothing until a project is open.
+local function project_map(mode, lhs, callback, desc) map(mode, lhs, project_state.only(callback), { desc = desc }) end
 
 -- Yank context. Keep the prefix unmapped so complete shortcuts never wait.
 for key, target in pairs({
@@ -27,9 +29,9 @@ for key, target in pairs({
 	c = { "commit", "Git HEAD commit" },
 	b = { "branch", "Git branch name" },
 }) do
-	map("n", "<leader>y" .. key, function()
-		require("dotfiles.core.yank").copy(target[1])
-	end, { desc = "Yank " .. target[2] })
+	map("n", "<leader>y" .. key, function() require("dotfiles.core.yank").copy(target[1]) end, {
+		desc = "Yank " .. target[2],
+	})
 end
 
 -- basics
@@ -47,9 +49,10 @@ map({ "n", "x" }, "k", "v:count == 0 ? 'gk' : 'k'", { expr = true, silent = true
 -- <C-e>/<C-y> scroll a tenth of the window; Snacks.scroll animates them. An
 -- explicit count keeps Vim's line-count meaning.
 for lhs, desc in pairs({ ["<C-e>"] = "Scroll down a tenth", ["<C-y>"] = "Scroll up a tenth" }) do
-	map({ "n", "x" }, lhs, function()
+	local function scroll()
 		return (vim.v.count > 0 and "" or math.max(1, math.floor(vim.api.nvim_win_get_height(0) / 10))) .. lhs
-	end, { expr = true, desc = desc })
+	end
+	map({ "n", "x" }, lhs, scroll, { expr = true, desc = desc })
 end
 
 -- Mouse back/forward buttons walk the jumplist, like a browser. Quick repeat presses
@@ -61,10 +64,7 @@ end
 
 -- Keep native centering on zz; silently ignore fold toggles outside folds.
 map("n", "za", function()
-	if vim.fn.foldlevel(vim.fn.line(".")) == 0 then
-		return
-	end
-	vim.cmd("normal! za")
+	if vim.fn.foldlevel(vim.fn.line(".")) > 0 then vim.cmd("normal! za") end
 end, { desc = "Toggle fold" })
 
 -- Panels that own their own teardown. Closing their windows directly would
@@ -73,14 +73,10 @@ end, { desc = "Toggle fold" })
 local function close_panels()
 	require("dotfiles.ui.explorer").close_all()
 	-- Let loaded owners tear down their panels without loading plugins on reset.
-	if package.loaded["dotfiles.ui.dap"] or package.loaded.dapui then
-		require("dotfiles.ui.dap").close()
-	end
+	if package.loaded["dotfiles.ui.dap"] or package.loaded.dapui then require("dotfiles.ui.dap").close() end
 	local neotest = package.loaded.neotest
 	-- Neotest can be loaded before its summary consumer is registered.
-	if neotest and neotest.summary then
-		neotest.summary.close()
-	end
+	if neotest and neotest.summary then neotest.summary.close() end
 end
 
 -- Pickers. `fz`, `fw`, and `ft` are project-only, since a directory-wide search needs
@@ -106,52 +102,28 @@ if not vim.g.nvim_preview then
 
 	map("n", "<leader>ff", function()
 		local root = project_root.file_search()
-		if root then
-			-- File results carry no preview, so keep the list compact instead of two-pane.
-			fff_at(root).find_files({
-				cwd = root,
-				preview = { enabled = false },
-				layout = { width = file_search_width },
-			})
-		end
+		if not root then return end
+		-- File results carry no preview, so keep the list compact instead of two-pane.
+		local layout = { width = file_search_width }
+		fff_at(root).find_files({ cwd = root, preview = { enabled = false }, layout = layout })
 	end, { desc = "Find Files" })
 	map("n", "<leader>fg", function()
 		local root = project_root.project_search()
-		if root then
-			fff_at(root).live_grep({ cwd = root })
-		end
+		if root then fff_at(root).live_grep({ cwd = root }) end
 	end, { desc = "Grep project" })
-	map(
-		{ "n", "x" },
-		"<leader>fw",
-		project_state.only(function()
-			local root = project_root.current()
-			fff_at(root).live_grep_under_cursor({ cwd = root })
-		end),
-		{ desc = "Find word/selection in project" }
-	)
-	map(
-		"n",
-		"<leader>fz",
-		project_state.only(function()
-			local root = project_root.current()
-			fff_at(root).live_grep({
-				cwd = root,
-				grep = { modes = { "fuzzy", "plain" } },
-			})
-		end),
-		{ desc = "Fuzzy grep project" }
-	)
-	map("n", "<leader>fu", function()
-		Snacks.picker.undo()
-	end, { desc = "Find undo history" })
-	map("n", "<leader>fb", function()
-		-- Use the standard buffer picker; Harpoon has its own menu.
-		Snacks.picker.buffers()
-	end, { desc = "Find open buffers" })
-	map("n", "<leader>/", function()
-		Snacks.picker.lines()
-	end, { desc = "Search lines in buffer" })
+	project_map({ "n", "x" }, "<leader>fw", function()
+		local root = project_root.current()
+		fff_at(root).live_grep_under_cursor({ cwd = root })
+	end, "Find word/selection in project")
+	project_map("n", "<leader>fz", function()
+		local root = project_root.current()
+		fff_at(root).live_grep({ cwd = root, grep = { modes = { "fuzzy", "plain" } } })
+	end, "Fuzzy grep project")
+	map("n", "<leader>fu", function() Snacks.picker.undo() end, { desc = "Find undo history" })
+	-- Both keys use the standard buffer picker; Harpoon has its own menu.
+	map("n", "<leader>fb", function() Snacks.picker.buffers() end, { desc = "Find open buffers" })
+	map("n", "<leader>`", function() Snacks.picker.buffers() end, { desc = "Search open buffers" })
+	map("n", "<leader>/", function() Snacks.picker.lines() end, { desc = "Search lines in buffer" })
 	-- Moves the symbol-picker cursor to the next row (dir 1) or previous row
 	-- (dir -1) that actually matched, wrapping around once; parent rows kept
 	-- only for context are skipped.
@@ -182,9 +154,7 @@ if not vim.g.nvim_preview then
 				end
 			end
 		end
-		if best_idx then
-			picker.list:view(best_idx)
-		end
+		if best_idx then picker.list:view(best_idx) end
 	end
 	-- Both windows use the same actions. The input also listens in insert mode.
 	local symbol_keys = {
@@ -193,9 +163,7 @@ if not vim.g.nvim_preview then
 		["<c-s-j>"] = "list_down",
 		["<c-s-k>"] = "list_up",
 	}
-	local input_keys = vim.tbl_map(function(action)
-		return { action, mode = { "i", "n" } }
-	end, symbol_keys)
+	local input_keys = vim.tbl_map(function(action) return { action, mode = { "i", "n" } } end, symbol_keys)
 	map("n", "<leader>s", function()
 		local symbol_picker
 		-- LuaLS reports table entries as variables, objects, arrays, and keys, so
@@ -209,9 +177,7 @@ if not vim.g.nvim_preview then
 				keep_parents = true,
 				on_done = function(matcher)
 					local picker = symbol_picker
-					if not picker or picker.closed then
-						return
-					end
+					if not picker or picker.closed then return end
 					if matcher:empty() then
 						-- Snacks keeps the last search's context marks when the filter is
 						-- cleared, which would make <C-j>/<C-k> skip real symbols.
@@ -236,44 +202,26 @@ if not vim.g.nvim_preview then
 			-- keep_parents adds only as context (marked child_match_only);
 			-- <C-S-j>/<C-S-k> keep plain row-by-row movement through everything.
 			actions = {
-				next_match = function(picker)
-					symbol_match_jump(picker, 1)
-				end,
-				prev_match = function(picker)
-					symbol_match_jump(picker, -1)
-				end,
+				next_match = function(picker) symbol_match_jump(picker, 1) end,
+				prev_match = function(picker) symbol_match_jump(picker, -1) end,
 			},
 			win = { input = { keys = input_keys }, list = { keys = symbol_keys } },
 		})
 	end, { desc = "Find symbols in file" })
 	-- Uppercase S keeps workspace symbols beside the document-symbol picker.
-	map("n", "<leader>S", function()
-		require("project-manager.lsp.symbols").open()
-	end, { desc = "Find symbols in workspace" })
-	map("n", "<leader>fr", function()
-		Snacks.picker.recent()
-	end, { desc = "Recent files" })
-	map("n", "<leader>`", function()
-		-- Use the standard buffer picker; Harpoon has its own menu.
-		Snacks.picker.buffers()
-	end, { desc = "Search open buffers" })
-	map("n", "<leader>e", function()
-		require("dotfiles.ui.explorer").toggle()
-	end, { desc = "View: Explorer" })
+	map("n", "<leader>S", function() require("project-manager.lsp.symbols").open() end, {
+		desc = "Find symbols in workspace",
+	})
+	map("n", "<leader>fr", function() Snacks.picker.recent() end, { desc = "Recent files" })
+	map("n", "<leader>e", function() require("dotfiles.ui.explorer").toggle() end, { desc = "View: Explorer" })
 	map("n", "<leader>vc", close_panels, { desc = "View: Code (close all)" })
 end
 
 -- LSP (gd, rename, code_action are in lsp/common.lua on_attach)
 map("n", "<leader>lc", "<Cmd>cclose<CR>", { desc = "Close quickfix window" })
-map("n", "<leader>ld", function()
-	vim.diagnostic.open_float({ scope = "line" })
-end, { desc = "Open diagnostic float" })
-map("n", "]d", function()
-	vim.diagnostic.jump({ count = 1 })
-end, { desc = "Next diagnostic" })
-map("n", "[d", function()
-	vim.diagnostic.jump({ count = -1 })
-end, { desc = "Previous diagnostic" })
+map("n", "<leader>ld", function() vim.diagnostic.open_float({ scope = "line" }) end, { desc = "Open diagnostic float" })
+map("n", "]d", function() vim.diagnostic.jump({ count = 1 }) end, { desc = "Next diagnostic" })
+map("n", "[d", function() vim.diagnostic.jump({ count = -1 }) end, { desc = "Previous diagnostic" })
 map("n", "<leader>lh", function()
 	-- Toggling hints here must not change unrelated buffers or future attachments.
 	local filter = { bufnr = vim.api.nvim_get_current_buf() }
@@ -281,14 +229,12 @@ map("n", "<leader>lh", function()
 end, { desc = "Toggle inlay hints" })
 -- Buffer problems are the more frequent lookup, so they get the lowercase key.
 map("n", "<leader>vp", problems.show_buffer, { desc = "View: Problems (buffer)" })
-map("n", "<leader>vP", project_state.only(problems.show_workspace), { desc = "View: Problems (project)" })
-map("n", "<leader>vq", function()
-	Snacks.picker.qflist()
-end, { desc = "View: Quickfix" })
-map("n", "<leader>vr", project_state.only(problems.refresh_workspace), { desc = "View: Refresh Problems" })
-map("n", "<leader>ud", function()
-	vim.diagnostic.enable(not vim.diagnostic.is_enabled())
-end, { desc = "Toggle diagnostics" })
+project_map("n", "<leader>vP", problems.show_workspace, "View: Problems (project)")
+map("n", "<leader>vq", function() Snacks.picker.qflist() end, { desc = "View: Quickfix" })
+project_map("n", "<leader>vr", problems.refresh_workspace, "View: Refresh Problems")
+map("n", "<leader>ud", function() vim.diagnostic.enable(not vim.diagnostic.is_enabled()) end, {
+	desc = "Toggle diagnostics",
+})
 
 -- Flip only the chosen scope so a buffer pause survives a global re-enable.
 local function flip(scope, flag)
@@ -308,8 +254,7 @@ if not vim.g.nvim_preview then
 	for lhs, scope in pairs({ ["<leader>ua"] = "buffer", ["<leader>uA"] = "global" }) do
 		map("n", lhs, function()
 			if not vim.g.ai_completion then
-				vim.notify("AI completion is off; choose a backend with NVIM_AI_COMPLETION before launching")
-				return
+				return vim.notify("AI completion is off; choose a backend with NVIM_AI_COMPLETION before launching")
 			end
 			local disabled = flip(scope, "ai_completion_disabled")
 			-- Hide suggestions after the scope flag changes so Blink sees the new state.
@@ -331,66 +276,48 @@ end, { desc = "Toggle word wrap" })
 -- Sticky scroll can crowd short windows; flip it off without leaving the buffer.
 map("n", "<leader>uc", "<cmd>TSContext toggle<cr>", { desc = "Toggle sticky context" })
 -- [c is taken by diff/hunk motions, so the context jump lives on [x.
-map("n", "[x", function()
-	require("treesitter-context").go_to_context(vim.v.count1)
-end, { desc = "Jump to sticky context" })
+map("n", "[x", function() require("treesitter-context").go_to_context(vim.v.count1) end, {
+	desc = "Jump to sticky context",
+})
 map("n", "[p", function()
 	local ok, aerial = pcall(require, "aerial")
-	if ok then
-		local ok_symbols, symbols = pcall(aerial.get_location, false)
-		if ok_symbols and symbols and #symbols > 1 then
-			aerial.prev_up()
-			return
-		end
-	end
-
+	local found, symbols = pcall(function() return ok and aerial.get_location(false) end)
+	if found and symbols and #symbols > 1 then return aerial.prev_up() end
+	-- With no outline to climb, fall back to Vim's own section motion.
 	vim.cmd("normal! [[")
 end, { desc = "Parent symbol" })
 
 -- Split navigation
-map("n", "<C-h>", "<C-w>h", { desc = "Move to left split" })
-map("n", "<C-l>", "<C-w>l", { desc = "Move to right split" })
-map("n", "<C-k>", "<C-w>k", { desc = "Move to split above" })
-map("n", "<C-j>", "<C-w>j", { desc = "Move to split below" })
-map("t", "<C-h>", [[<C-\><C-n><C-w>h]], { desc = "Move to left split" })
-map("t", "<C-l>", [[<C-\><C-n><C-w>l]], { desc = "Move to right split" })
-map("t", "<C-k>", [[<C-\><C-n><C-w>k]], { desc = "Move to split above" })
-map("t", "<C-j>", [[<C-\><C-n><C-w>j]], { desc = "Move to split below" })
+for key, side in pairs({ h = "left split", l = "right split", k = "split above", j = "split below" }) do
+	map("n", "<C-" .. key .. ">", "<C-w>" .. key, { desc = "Move to " .. side })
+	-- A terminal has to leave insert mode before it can run the window command.
+	map("t", "<C-" .. key .. ">", [[<C-\><C-n><C-w>]] .. key, { desc = "Move to " .. side })
+end
 -- <leader>w enters a resize mode (ui/modal.lua, which replaced the Hydra):
 -- h/l/j/k or the arrows repeat in steps of 10 until q or <Esc>.
 local function resize(command)
-	return function()
-		vim.cmd(command)
-	end
+	return function() vim.cmd(command) end
 end
-map(
-	"n",
-	"<leader>w",
-	require("dotfiles.ui.modal").new("<F33>", "Resize splits", function()
-		return {
-			{ "h", resize("vertical resize -10"), desc = "narrower" },
-			{ "<Left>", resize("vertical resize -10"), desc = "narrower" },
-			{ "l", resize("vertical resize +10"), desc = "wider" },
-			{ "<Right>", resize("vertical resize +10"), desc = "wider" },
-			{ "j", resize("resize -10"), desc = "shorter" },
-			{ "<Down>", resize("resize -10"), desc = "shorter" },
-			{ "k", resize("resize +10"), desc = "taller" },
-			{ "<Up>", resize("resize +10"), desc = "taller" },
-			{ "=", resize("wincmd ="), desc = "equalize" },
-		}
-	end),
-	{ desc = "Resize splits" }
-)
+local function heads()
+	return {
+		{ "h", resize("vertical resize -10"), desc = "narrower" },
+		{ "<Left>", resize("vertical resize -10"), desc = "narrower" },
+		{ "l", resize("vertical resize +10"), desc = "wider" },
+		{ "<Right>", resize("vertical resize +10"), desc = "wider" },
+		{ "j", resize("resize -10"), desc = "shorter" },
+		{ "<Down>", resize("resize -10"), desc = "shorter" },
+		{ "k", resize("resize +10"), desc = "taller" },
+		{ "<Up>", resize("resize +10"), desc = "taller" },
+		{ "=", resize("wincmd ="), desc = "equalize" },
+	}
+end
+map("n", "<leader>w", require("dotfiles.ui.modal").new("<F33>", "Resize splits", heads), { desc = "Resize splits" })
 
 local opts = { noremap = true, silent = true }
 
 -- Harpoon owns the curated file list. Snacks closes buffers without collapsing
 -- the window layout; preview mode remains a single file.
-if not vim.g.nvim_preview then
-	map("n", "<leader>q", function()
-		Snacks.bufdelete()
-	end, { desc = "Close buffer" })
-end
+if not vim.g.nvim_preview then map("n", "<leader>q", function() Snacks.bufdelete() end, { desc = "Close buffer" }) end
 
 -- Project management. auto-session owns the cwd: its session list is keyed on
 -- directory + git branch, so the session picker *is* the project picker, and it
@@ -413,18 +340,13 @@ if not vim.g.nvim_preview then
 	-- The dashboard no longer has a project screen to delete sessions from; <Tab> selects several here.
 	map("n", "<leader>pd", project_pickers.delete_sessions, { desc = "Project: Delete sessions" })
 	map("n", "<leader>pi", project_info.show, { desc = "Project: Info" })
-	map("n", "<leader>pl", function()
-		require("project-manager.lsp.servers").toggle()
-	end, { desc = "Project: Toggle automatic LSP startup" })
-	map(
-		"n",
-		"<leader>pr",
-		project_state.only(function()
-			close_panels()
-			project_reset.reset()
-		end),
-		{ desc = "Project: Reset workspace" }
-	)
+	map("n", "<leader>pl", function() require("project-manager.lsp.servers").toggle() end, {
+		desc = "Project: Toggle automatic LSP startup",
+	})
+	project_map("n", "<leader>pr", function()
+		close_panels()
+		project_reset.reset()
+	end, "Project: Reset workspace")
 	map("n", "<leader>pn", project_launch.new_window, { desc = "Project: New window" })
 	map("n", "<leader>pt", project_launch.terminal, { desc = "Project: Terminal at root" })
 end
@@ -441,9 +363,7 @@ map("n", "<leader><S-Tab>", "<Cmd>tabprevious<CR>", { desc = "Previous tab page"
 for number, key in ipairs({ "!", "@", "#", "$", "%", "^", "&", "*", "(" }) do
 	map("n", "<leader>" .. key, function()
 		-- Do nothing when there is no such tab, rather than showing an error.
-		if number <= vim.fn.tabpagenr("$") then
-			vim.cmd.tabnext(number)
-		end
+		if number <= vim.fn.tabpagenr("$") then vim.cmd.tabnext(number) end
 	end, { desc = "Go to tab " .. number })
 end
 
@@ -471,43 +391,25 @@ map("n", "<leader>gD", function()
 end, { desc = "CodeDiff review" })
 map("n", "<leader>gd", "<cmd>CodeDiff file HEAD<CR>", { desc = "CodeDiff current file" })
 map("n", "<leader>gc", function()
-	if vim.t.codediff_view then
-		vim.cmd("CodeDiff")
-	end
+	if vim.t.codediff_view then vim.cmd("CodeDiff") end
 end, { desc = "CodeDiff close" })
 map("n", "<leader>gh", function()
-	if vim.api.nvim_buf_get_name(0) ~= "" then
-		vim.cmd("CodeDiff history %")
-	end
+	if vim.api.nvim_buf_get_name(0) ~= "" then vim.cmd("CodeDiff history %") end
 end, { desc = "Git file history" })
 -- Keep the visual range so history follows only the selected lines.
 map("x", "<leader>gh", ":CodeDiff history<CR>", { desc = "Git selected-line history" })
 
-map("n", "<leader>Q", "<cmd>qa<CR>", {
-	noremap = true,
-	silent = true,
-	desc = "Quit Neovim",
-})
+map("n", "<leader>Q", "<cmd>qa<CR>", { noremap = true, silent = true, desc = "Quit Neovim" })
 
 -- Yazi file manager
 map({ "n", "v" }, "<leader>E", "<cmd>Yazi<cr>", { desc = "Open yazi at current file" })
 map("n", "<c-up>", "<cmd>Yazi toggle<cr>", { desc = "Resume last yazi session" })
 
 -- Todo-comments. The source registers itself with Snacks.picker on setup.
-map(
-	"n",
-	"<leader>ft",
-	project_state.only(function()
-		Snacks.picker.todo_comments({ cwd = project_root.current() })
-	end),
-	{ desc = "Find TODOs in project" }
-)
-map("n", "]t", function()
-	require("todo-comments").jump_next()
-end, { desc = "Next TODO" })
-map("n", "[t", function()
-	require("todo-comments").jump_prev()
-end, { desc = "Previous TODO" })
+local function find_todos() Snacks.picker.todo_comments({ cwd = project_root.current() }) end
+project_map("n", "<leader>ft", find_todos, "Find TODOs in project")
+map("n", "]t", function() require("todo-comments").jump_next() end, { desc = "Next TODO" })
+map("n", "[t", function() require("todo-comments").jump_prev() end, { desc = "Previous TODO" })
 
 -- Noice registers itself as a Snacks picker source when both are loaded, so
 -- this searches the full pre-route message stream -- including messages the
@@ -518,8 +420,7 @@ map("n", "<leader>n", function()
 	-- enumerated the built-in ones, so this read is not on the declared list.
 	---@diagnostic disable-next-line: undefined-field
 	if not ok or not picker.sources.noice then
-		vim.notify("Noice message picker is not available", vim.log.levels.WARN)
-		return
+		return vim.notify("Noice message picker is not available", vim.log.levels.WARN)
 	end
 	---@diagnostic disable-next-line: undefined-field
 	picker.noice()
@@ -530,26 +431,17 @@ end, { desc = "Search all messages (noice)" })
 -- every scratch toggle wait out timeoutlen first.
 map("n", "<leader>N", function()
 	local ok, notifier = pcall(require, "snacks.notifier")
-	if not ok then
-		vim.notify("Snacks notifier is not available", vim.log.levels.WARN)
-		return
-	end
+	if not ok then return vim.notify("Snacks notifier is not available", vim.log.levels.WARN) end
 
 	local history = notifier.get_history()
 	local lines = {}
 	for _, entry in ipairs(history) do
-		local header =
-			string.format("[%s] %s", entry.level, entry.title and entry.title ~= "" and entry.title or "notify")
-		table.insert(lines, header)
+		local title = entry.title and entry.title ~= "" and entry.title or "notify"
 		-- Embedded line breaks are already part of the notification text.
-		table.insert(lines, entry.msg)
-		table.insert(lines, "")
+		vim.list_extend(lines, { string.format("[%s] %s", entry.level, title), entry.msg, "" })
 	end
 
-	if #lines == 0 then
-		vim.notify("No notifications to copy", vim.log.levels.INFO)
-		return
-	end
+	if #lines == 0 then return vim.notify("No notifications to copy", vim.log.levels.INFO) end
 
 	local text = table.concat(lines, "\n")
 	vim.fn.setreg("+", text)

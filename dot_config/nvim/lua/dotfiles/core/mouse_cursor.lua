@@ -4,9 +4,7 @@
 -- its smear_on_mouse option (plugins/editor/smear.lua), so only Neovide is left here.
 
 -- Terminal mouse motion stays under smear-cursor control.
-if not vim.g.neovide then
-	return
-end
+if not vim.g.neovide then return end
 
 local mouse_keys = {}
 for _, button in ipairs({ "Left", "Middle", "Right" }) do
@@ -36,9 +34,7 @@ local function suppress()
 end
 
 vim.on_key(function(key)
-	if not mouse_keys[key] then
-		return
-	end
+	if not mouse_keys[key] then return end
 	suppress()
 	generation = generation + 1
 	local mine = generation

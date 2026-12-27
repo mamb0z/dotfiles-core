@@ -11,9 +11,7 @@ return {
 		"OverseerToggle",
 	},
 	-- A function, so importing this spec never loads the key data.
-	keys = function()
-		return require("dotfiles.keymaps.specs").overseer
-	end,
+	keys = function() return require("dotfiles.keymaps.specs").overseer end,
 	opts = function(_, opts)
 		-- Preserve the plugin's lifecycle components while parsing compiler output in the task's cwd.
 		opts.component_aliases = opts.component_aliases or {}

@@ -1,0 +1,8 @@
+# Match the 120-column Lua width, and let short calls stay on one line despite a trailing comma.
+line-length = 120
+
+[format]
+skip-magic-trailing-comma = true
+
+[lint.isort]
+split-on-trailing-comma = false

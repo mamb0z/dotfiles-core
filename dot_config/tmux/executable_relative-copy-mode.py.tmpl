@@ -16,17 +16,13 @@ target_pane = sys.argv[1]
 # Get pane height to limit capture to visible + reasonable scrollback
 scroll_limit = 3 * int(
     subprocess.run(
-        ["tmux", "display-message", "-t", target_pane, "-p", "#{pane_height}"],
-        capture_output=True,
-        text=True,
+        ["tmux", "display-message", "-t", target_pane, "-p", "#{pane_height}"], capture_output=True, text=True
     ).stdout.strip()
 )
 
 # Get pane content with ANSI colors (limited to recent history)
 pane_content = subprocess.run(
-    ["tmux", "capture-pane", "-t", target_pane, "-e", "-p", "-S", f"-{scroll_limit}"],
-    capture_output=True,
-    text=True,
+    ["tmux", "capture-pane", "-t", target_pane, "-e", "-p", "-S", f"-{scroll_limit}"], capture_output=True, text=True
 ).stdout.rstrip("\n")
 
 lines = pane_content.split("\n")
@@ -38,8 +34,7 @@ YELLOW, DIM, RESET = "\033[33m", "\033[2m", "\033[0m"
 # Current line is at the bottom (line 0 in relative terms)
 # Lines above are negative (going back in history)
 numbered_content = "\n".join(
-    f"{YELLOW}{idx - total_lines:+5d}{RESET} {DIM}│{RESET} {line}"
-    for idx, line in enumerate(lines, start=1)
+    f"{YELLOW}{idx - total_lines:+5d}{RESET} {DIM}│{RESET} {line}" for idx, line in enumerate(lines, start=1)
 )
 
 # Use fzf to select a line, starting from bottom (most recent)
@@ -73,6 +68,4 @@ subprocess.run(["tmux", "copy-mode", "-t", target_pane])
 # Move up by the absolute value of relative line
 if rel_line < 0:
     lines_up = -rel_line
-    subprocess.run(
-        ["tmux", "send-keys", "-t", target_pane, "-X", "-N", str(lines_up), "cursor-up"]
-    )
+    subprocess.run(["tmux", "send-keys", "-t", target_pane, "-X", "-N", str(lines_up), "cursor-up"])

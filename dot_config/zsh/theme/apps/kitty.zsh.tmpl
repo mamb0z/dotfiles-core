@@ -44,23 +44,12 @@ tab_bar_background $bg
 active_border_color $theme_ui_blue
 inactive_border_color $theme_ui_border
 bell_border_color $theme_ui_yellow
-
-color0 $black
-color1 $red
-color2 $green
-color3 $yellow
-color4 $blue
-color5 $magenta
-color6 $cyan
-color7 $white
-color8 $bright_black
-color9 $bright_red
-color10 $bright_green
-color11 $bright_yellow
-color12 $bright_blue
-color13 $bright_magenta
-color14 $bright_cyan
-color15 $bright_white"
+"
+# After bg and fg, the required colors are listed in ANSI slot order, 0 to 15.
+local slot=0
+for color_name in "${(@)required_colors[3,-1]}"; do
+  kitty_content+=$'\n'"color$((slot++)) ${(P)color_name}"
+done
 
 # Explicit switches still reload Kitty when the file already matches.
 if _theme_matches "$current_theme_file" "$kitty_content"; then

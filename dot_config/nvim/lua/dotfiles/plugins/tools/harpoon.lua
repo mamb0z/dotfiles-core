@@ -6,15 +6,9 @@ return {
 	dependencies = { "nvim-lua/plenary.nvim" },
 	config = function()
 		local harpoon = require("harpoon")
-		harpoon:setup({
-			settings = {
-				sync_on_ui_close = true,
-			},
-		})
+		harpoon:setup({ settings = { sync_on_ui_close = true } })
 		harpoon:extend(require("harpoon.extensions").builtins.highlight_current_file())
 	end,
 	-- A function, so importing this spec never loads the key data.
-	keys = function()
-		return require("dotfiles.keymaps.specs").harpoon()
-	end,
+	keys = function() return require("dotfiles.keymaps.specs").harpoon() end,
 }

@@ -30,34 +30,24 @@ local function live_hooks(method)
 	require("dotfiles.ui.dap")[method]()
 	-- Agents stay live in tmux. Hide their tabs for a save only if they have been used.
 	local agents = package.loaded["dotfiles.ui.agent_tabs"]
-	if agents then
-		agents[method]()
-	end
+	if agents then agents[method]() end
 	require("dotfiles.ui.codediff.session")[method]()
 end
 
-function M.suspend_for_save()
-	live_hooks("suspend_for_save")
-end
+function M.suspend_for_save() live_hooks("suspend_for_save") end
 
-function M.resume_after_save()
-	live_hooks("resume_after_save")
-end
+function M.resume_after_save() live_hooks("resume_after_save") end
 
 function M.restore()
 	local state = pending or {}
 	pending = nil
 	local function restore_owner(index)
 		local owner = owners[index]
-		if not owner then
-			return
-		end
+		if not owner then return end
 
 		-- Wait for asynchronous owners before another one is allowed to change the active tab.
 		local slice = state[owner.name]
-		require(owner.module).restore(type(slice) == "table" and slice or {}, function()
-			restore_owner(index + 1)
-		end)
+		require(owner.module).restore(type(slice) == "table" and slice or {}, function() restore_owner(index + 1) end)
 	end
 
 	restore_owner(1)

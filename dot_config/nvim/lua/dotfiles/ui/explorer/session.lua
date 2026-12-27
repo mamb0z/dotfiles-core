@@ -9,12 +9,9 @@ function M.capture()
 end
 
 function M.restore(saved, on_restored)
-	if type(saved.tabs) ~= "table" then
-		if on_restored then
-			on_restored()
-		end
-		return
-	end
+	-- The next session owner waits for this callback, but callers may leave it out.
+	on_restored = on_restored or function() end
+	if type(saved.tabs) ~= "table" then return on_restored() end
 	local states = saved.tabs
 
 	local original_tab = vim.api.nvim_get_current_tabpage()
@@ -23,35 +20,23 @@ function M.restore(saved, on_restored)
 
 	local function finish()
 		-- Opening sidebars across tabs must not change where the restored session leaves the user.
-		if vim.api.nvim_tabpage_is_valid(original_tab) then
-			vim.api.nvim_set_current_tabpage(original_tab)
-		end
-		if vim.api.nvim_win_is_valid(original_win) then
-			vim.api.nvim_set_current_win(original_win)
-		end
-		if on_restored then
-			on_restored()
-		end
+		if vim.api.nvim_tabpage_is_valid(original_tab) then vim.api.nvim_set_current_tabpage(original_tab) end
+		if vim.api.nvim_win_is_valid(original_win) then vim.api.nvim_set_current_win(original_win) end
+		on_restored()
 	end
 
 	local function restore_tab(index)
-		if index > #states then
-			finish()
-			return
-		end
+		if index > #states then return finish() end
 
 		local state = states[index]
 		local tabpage = tabs[index]
 		if not tabpage or not vim.api.nvim_tabpage_is_valid(tabpage) or not state.open then
-			restore_tab(index + 1)
-			return
+			return restore_tab(index + 1)
 		end
 
 		-- Snacks opens asynchronously, so wait before selecting the next saved tab.
 		vim.api.nvim_set_current_tabpage(tabpage)
-		require("dotfiles.ui.explorer").show(function()
-			restore_tab(index + 1)
-		end)
+		require("dotfiles.ui.explorer").show(function() restore_tab(index + 1) end)
 	end
 
 	-- Session files recreate tabs in order; handles themselves intentionally do not survive restarts.

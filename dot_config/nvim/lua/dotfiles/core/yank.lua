@@ -8,24 +8,17 @@ local path_util = require("project-manager.util.path")
 
 local function file_path()
 	local name = vim.api.nvim_buf_get_name(0)
-	if vim.bo.buftype ~= "" or name == "" or name:match("^%w+://") then
-		return nil
-	end
+	if vim.bo.buftype ~= "" or name == "" or name:match("^%w+://") then return nil end
 	return path_util.normalize(name)
 end
 
 function M.value(kind)
-	if kind == "project" then
-		local root = project_root.current()
-		return root, "No project root available"
-	end
+	if kind == "project" then return project_root.current(), "No project root available" end
 
 	local file = file_path()
 	if kind == "branch" or kind == "commit" then
 		local root = file and vim.fs.dirname(file) or project_root.current()
-		if not root then
-			return nil, "No Git repository available"
-		end
+		if not root then return nil, "No Git repository available" end
 		-- A missing branch on detached HEAD must leave the clipboard alone.
 		local command = kind == "branch" and { "git", "-C", root, "symbolic-ref", "--quiet", "--short", "HEAD" }
 			or { "git", "-C", root, "rev-parse", "--verify", "HEAD" }
@@ -34,9 +27,7 @@ function M.value(kind)
 				or "No Git HEAD commit available"
 	end
 
-	if not file then
-		return nil, "No named file in this buffer"
-	end
+	if not file then return nil, "No named file in this buffer" end
 	if kind == "absolute" then
 		return file
 	elseif kind == "filename" then
@@ -53,10 +44,8 @@ end
 
 function M.copy(kind)
 	local value, err = M.value(kind)
-	if not value then
-		vim.notify(err, vim.log.levels.WARN)
-		return
-	end
+	-- Leave the clipboard alone when there is nothing to copy.
+	if not value then return vim.notify(err, vim.log.levels.WARN) end
 	vim.fn.setreg("+", value, "v")
 	vim.fn.setreg('"', value, "v")
 	vim.notify("Copied: " .. value)

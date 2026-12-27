@@ -1,7 +1,5 @@
 -- isolate GUI-only behavior so terminal Neovim remains unaffected.
-if not vim.g.neovide then
-	return
-end
+if not vim.g.neovide then return end
 
 -- Dock launches can miss the shell's config directory, so LazyGit falls back
 -- to macOS App Support and skips the shared Delta renderer settings.
@@ -15,13 +13,9 @@ local path_sep = ":"
 -- A GUI launch may not inherit HOMEBREW_PREFIX either, so fall back to the
 -- platform's standard prefix; this was the only user of core/path.lua's helper.
 local function homebrew_prefix()
-	if vim.env.HOMEBREW_PREFIX and vim.env.HOMEBREW_PREFIX ~= "" then
-		return vim.env.HOMEBREW_PREFIX
-	end
+	if vim.env.HOMEBREW_PREFIX and vim.env.HOMEBREW_PREFIX ~= "" then return vim.env.HOMEBREW_PREFIX end
 	local uname = vim.uv.os_uname()
-	if uname.sysname ~= "Darwin" then
-		return "/home/linuxbrew/.linuxbrew"
-	end
+	if uname.sysname ~= "Darwin" then return "/home/linuxbrew/.linuxbrew" end
 	return uname.machine == "arm64" and "/opt/homebrew" or "/usr/local"
 end
 -- Keep the launcher's PATH verbatim, including duplicates and empty components.
@@ -42,9 +36,7 @@ for _, path in ipairs({
 		present[path] = true
 	end
 end
-if #paths > 0 then
-	vim.env.PATH = table.concat(paths, path_sep)
-end
+if #paths > 0 then vim.env.PATH = table.concat(paths, path_sep) end
 
 -- Use the same Maple Mono family as Kitty while preserving each Neovide mode's tuned size.
 -- Baking the sizes into guifont keeps <D-0> resetting to these values.
@@ -77,15 +69,12 @@ local function zoom(factor)
 		vim.g.neovide_scale_factor = factor == 0 and 1 or math.min(math.max(current * factor, 0.5), 3)
 	end
 end
-map({ "n", "i", "v" }, "<D-s>", function()
-	vim.cmd.write()
-end, { desc = "Save" })
-map("v", "<D-c>", function()
-	vim.cmd([[normal! "+y]])
-end, { silent = true, desc = "Copy" })
-map({ "n", "i", "v", "c", "t" }, "<D-v>", function()
-	vim.api.nvim_paste(vim.fn.getreg("+"), true, -1)
-end, { silent = true, desc = "Paste" })
+map({ "n", "i", "v" }, "<D-s>", function() vim.cmd.write() end, { desc = "Save" })
+map("v", "<D-c>", function() vim.cmd([[normal! "+y]]) end, { silent = true, desc = "Copy" })
+map({ "n", "i", "v", "c", "t" }, "<D-v>", function() vim.api.nvim_paste(vim.fn.getreg("+"), true, -1) end, {
+	silent = true,
+	desc = "Paste",
+})
 local zoom_modes = { "n", "i", "v", "c", "t" }
 for _, binding in ipairs({
 	{ "<D-=>", 1.1, "Increase" },

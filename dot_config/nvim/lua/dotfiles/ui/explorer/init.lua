@@ -8,46 +8,27 @@ local project_root = require("project-manager.root")
 -- Mouse reporting is global. Restore the previous setting after the last tree closes.
 local saved_mousemove
 
-local function current_buffer_path(bufnr)
-	local path = vim.api.nvim_buf_get_name(bufnr)
-	if path == "" then
-		return nil
-	end
-
-	if path:match("^%w+://") and not path:match("^file://") then
-		return nil
-	end
-
-	if path:match("^file://") then
-		local ok, fname = pcall(vim.uri_to_fname, path)
-		if not ok then
-			return nil
-		end
-		path = fname
-	end
-
-	return path_util.clean(path)
-end
-
 local function source_buffer_path(bufnr)
 	if not vim.api.nvim_buf_is_valid(bufnr) or vim.bo[bufnr].buftype ~= "" or vim.b[bufnr].snacks_scratch then
 		return nil
 	end
 
-	local path = current_buffer_path(bufnr)
-	if not path or library_paths.contains(path) then
+	local path = vim.api.nvim_buf_get_name(bufnr)
+	if path:match("^file://") then
+		local ok, fname = pcall(vim.uri_to_fname, path)
+		path = ok and fname or ""
+	elseif path:match("^%w+://") then
 		return nil
 	end
-
-	return path
+	-- clean() turns the empty name of an unsaved or unreadable buffer into nil.
+	path = path_util.clean(path)
+	return path and not library_paths.contains(path) and path or nil
 end
 
 -- Reuse the project manager's LSP/marker policy so every project-aware view agrees.
 local function target_for_buffer(bufnr)
 	local path = source_buffer_path(bufnr)
-	if not path then
-		return nil, nil
-	end
+	if not path then return end
 
 	-- An open project wins over nested sub-crates/packages (e.g. vllm/proto's own
 	-- Cargo.toml); outside project mode this falls back to the buffer's deepest root.
@@ -61,14 +42,10 @@ local function target_for_buffer(bufnr)
 end
 
 -- Snacks looks in the current tab unless explicitly asked for all pickers.
-local function explorer()
-	return Snacks.picker.get({ source = "explorer" })[1]
-end
+local function explorer() return Snacks.picker.get({ source = "explorer" })[1] end
 
 local function reveal(picker, path, root)
-	if picker:cwd() ~= root then
-		picker:set_cwd(root)
-	end
+	if picker:cwd() ~= root then picker:set_cwd(root) end
 
 	if path then
 		Snacks.explorer.reveal({ file = path })
@@ -84,9 +61,7 @@ function M.session_state(tabs)
 	local tab_indexes = {}
 	for index, tabpage in ipairs(tabs) do
 		tab_indexes[tabpage] = index
-		states[index] = {
-			open = (vim.t[tabpage].dotfiles_explorer or {}).open == true,
-		}
+		states[index] = { open = (vim.t[tabpage].dotfiles_explorer or {}).open == true }
 	end
 
 	-- A live picker has the freshest cwd; tracked state remains the exit-time fallback.
@@ -94,16 +69,15 @@ function M.session_state(tabs)
 		-- The list may be a float that follows the active tab; the layout root owns the split.
 		local win = picker.layout and picker.layout.root and picker.layout.root.win
 		local tabpage = win and vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_tabpage(win) or nil
-		local index = tabpage and tab_indexes[tabpage] or nil
-		if index then
-			-- The restored buffer remains the source of truth for the Explorer root.
-			states[index] = { open = true }
-		end
+		-- The restored buffer remains the source of truth for the Explorer root.
+		local index = tabpage and tab_indexes[tabpage]
+		if index then states[index] = { open = true } end
 	end
 	return states
 end
 
 local function show(current, on_show)
+	on_show = on_show or function() end
 	local tabpage = vim.api.nvim_get_current_tabpage()
 	local path, root = target_for_buffer(vim.api.nvim_get_current_buf())
 	-- Tab variables disappear with the tab and retain intent if exit closes the picker first.
@@ -112,10 +86,7 @@ local function show(current, on_show)
 
 	if current then
 		reveal(current, path, root)
-		if on_show then
-			on_show()
-		end
-		return
+		return on_show()
 	end
 
 	-- `enter = false`, not `focus = false`. Both suppress the focus steal on open
@@ -143,53 +114,33 @@ local function show(current, on_show)
 		end,
 		on_show = function(picker)
 			-- A restore may advance after the owner tab has already closed.
-			if not vim.api.nvim_tabpage_is_valid(tabpage) then
-				if on_show then
-					on_show()
-				end
-				return
-			end
+			if not vim.api.nvim_tabpage_is_valid(tabpage) then return on_show() end
 			-- Listen for hover only while a sidebar is open.
 			if saved_mousemove == nil then
 				saved_mousemove = vim.o.mousemoveevent
 				vim.o.mousemoveevent = true
 			end
 			vim.b[picker.list.win.buf].snacks_explorer = true
-			if path then
-				Snacks.explorer.reveal({ file = path })
-			end
-			if on_show then
-				on_show()
-			end
+			if path then Snacks.explorer.reveal({ file = path }) end
+			on_show()
 		end,
 	})
 end
 
-function M.show(on_show)
-	show(explorer(), on_show)
-end
+function M.show(on_show) show(explorer(), on_show) end
 
 local function close(current)
-	local state = vim.t.dotfiles_explorer or {}
-	state.open = false
-	vim.t.dotfiles_explorer = state
-	if current then
-		current:close()
-	end
+	vim.t.dotfiles_explorer = vim.tbl_extend("force", vim.t.dotfiles_explorer or {}, { open = false })
+	if current then current:close() end
 end
 
-function M.close()
-	close(explorer())
-end
+function M.close() close(explorer()) end
 
 function M.toggle()
 	-- Use the picker found in this tab for either side of the toggle.
 	local current = explorer()
-	if current then
-		close(current)
-	else
-		show(nil)
-	end
+	if current then return close(current) end
+	show()
 end
 
 function M.close_all()
@@ -205,26 +156,16 @@ vim.api.nvim_create_autocmd("BufEnter", {
 	callback = function(args)
 		local tabpage = vim.api.nvim_get_current_tabpage()
 		vim.schedule(function()
-			if not vim.api.nvim_tabpage_is_valid(tabpage) or vim.api.nvim_get_current_tabpage() ~= tabpage then
-				return
-			end
-			if vim.api.nvim_get_current_buf() ~= args.buf then
-				return
-			end
+			if vim.api.nvim_get_current_tabpage() ~= tabpage then return end
+			if vim.api.nvim_get_current_buf() ~= args.buf then return end
 
 			local current = explorer()
-			if not current then
-				return
-			end
+			if not current then return end
 
 			local path, root = target_for_buffer(args.buf)
-			if not path or not root then
-				return
-			end
+			if not path or not root then return end
 			local state = vim.t[tabpage].dotfiles_explorer or {}
-			if state.root == root and state.path == path then
-				return
-			end
+			if state.root == root and state.path == path then return end
 
 			state.root, state.path = root, path
 			vim.t[tabpage].dotfiles_explorer = state
