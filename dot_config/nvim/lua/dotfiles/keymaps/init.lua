@@ -220,8 +220,7 @@ end
 -- LSP (gd, rename, code_action are in lsp/common.lua on_attach)
 map("n", "<leader>lc", "<Cmd>cclose<CR>", { desc = "Close quickfix window" })
 map("n", "<leader>ld", function() vim.diagnostic.open_float({ scope = "line" }) end, { desc = "Open diagnostic float" })
-map("n", "]d", function() vim.diagnostic.jump({ count = 1 }) end, { desc = "Next diagnostic" })
-map("n", "[d", function() vim.diagnostic.jump({ count = -1 }) end, { desc = "Previous diagnostic" })
+-- The built-in ]d and [d mappings honor counts such as 3]d.
 map("n", "<leader>lh", function()
 	-- Toggling hints here must not change unrelated buffers or future attachments.
 	local filter = { bufnr = vim.api.nvim_get_current_buf() }
@@ -371,7 +370,15 @@ end
 if vim.g.nvim_preview then
 	map("n", "q", ":qa<CR>", { desc = "Quit preview" })
 else
-	map("n", "<Esc>", "<Cmd>nohlsearch<CR><Esc>", { desc = "Clear search highlighting" })
+	-- Esc clears cursors in this buffer so Ctrl-L stays available for split navigation.
+	map(
+		"n",
+		"<Esc>",
+		"<Cmd>nohlsearch<CR>"
+			.. '<Cmd>lua vim.api.nvim_buf_clear_namespace(0, vim.api.nvim_create_namespace("nvim.multicursor"), 0, -1)<CR>'
+			.. "<Esc>",
+		{ desc = "Clear search highlighting and multicursors" }
+	)
 end
 
 map("i", "<A-Left>", "<C-o>b", opts) -- back one word

@@ -169,20 +169,7 @@ else
 	end
 end
 vim.g.health = vim.tbl_deep_extend("force", vim.g.health or {}, { style = "float" })
--- format_on_save is handled by plugins/lsp/conform.lua
--- Focus and buffer entry only. CursorHold/CursorHoldI made this stat every
--- loaded buffer on the 300ms updatetime above, including mid-keystroke.
-vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
-	group = group,
-	desc = "Reload buffers changed outside Neovim",
-	callback = function(event)
-		if vim.fn.mode() ~= "c" and vim.bo[event.buf].buftype == "" then
-			-- Returning to the editor checks all files. A local switch checks just the entering file.
-			-- With no buffer given, checktime looks at every file.
-			vim.cmd.checktime(event.event == "BufEnter" and tostring(event.buf) or nil)
-		end
-	end,
-})
+-- Nvim 0.13's default 'autoread' watches for external edits even while the editor stays focused.
 
 -- Restore terminal cursor to underscore on exit (prevents vim block cursor persisting)
 if not vim.g.neovide then

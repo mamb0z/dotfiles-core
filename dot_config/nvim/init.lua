@@ -38,8 +38,8 @@ require("dotfiles.core.neovide")
 -- Mouse clicks jump the cursor without Neovide/smear-cursor trails.
 require("dotfiles.core.mouse_cursor")
 
--- Nvim 0.12 makes lspconfig skip its legacy commands, so retain only the direct log opener.
-vim.api.nvim_create_user_command("LspLog", function() vim.cmd.tabnew(vim.lsp.log.get_filename()) end, {
+-- Project Manager points users to :LspLog; open the native log in its own tab.
+vim.api.nvim_create_user_command("LspLog", "tab log lsp", {
 	desc = "Open the Nvim LSP client log",
 })
 
