@@ -30,3 +30,10 @@
 <!-- tmux keeps chats running after Neovim closes, but it adds another terminal layer between Neovim and the agent. -->
 
 - [ ] Decide whether tmux should stay as Sidekick's backend. Compare it with Rex, Zellij, zmx, and running without a multiplexer.
+
+<!-- Long tasks on a server die with the ssh connection when only the local side runs tmux. Plain ssh from a local tmux pane currently skips the server-side tmux that kitty's ssh helper attaches (always named `main`). -->
+
+- [ ] Run tmux on the server too when Ctrl+M connects from a local tmux pane.
+  - Attach to or create a server session with a unique, stable name for that local pane or tab, so each one gets its own. Fall back to a normal shell if the server has no tmux.
+  - Remember the host and server session name with the local session, so restoring the local session can ssh back in and reattach to the same server session.
+  - Decide how nested tmux should behave: which side gets the prefix and the Ctrl shortcuts, whether to hide the server's status bar, and when to clean up old server sessions.
