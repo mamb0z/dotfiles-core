@@ -21,6 +21,25 @@ bind 8 select-window -t :=8                                          # ROpt+8: w
 bind 9 select-window -t :=9                                          # ROpt+9: window 9
 
 # Pane management (h/j/k/l defined below)
+# Kitty sends this for Ctrl+W. It skips the y/n prompt of the stock `x` binding
+# so closing feels the same as in a plain Kitty split.
+bind C-w kill-pane
+# The other Kitty split chords land here too: Ctrl+Z zooms, Ctrl+Shift+H/L swap
+# with the neighbor, and Ctrl+Alt+arrows resize.
+bind C-z resize-pane -Z
+bind C-h swap-pane -d -t '{left-of}'
+bind C-l swap-pane -d -t '{right-of}'
+bind C-M-Left resize-pane -L 5
+bind C-M-Right resize-pane -R 5
+bind C-M-Up resize-pane -U 5
+bind C-M-Down resize-pane -D 5
+# Kitty sends this for Ctrl+M. An idle shell runs the ssh picker in place, with
+# half-typed input cut first (Ctrl+Y restores it) so it does not join the
+# command. A pane busy with a program is left alone and gets a new tmux tab.
+bind M-m if-shell -F '#{==:#{pane_current_command},zsh}' {
+  if-shell -F '#{pane_in_mode}' { send-keys -X cancel }
+  send-keys C-u ' sshm' Enter
+} { new-window 'zsh -ic sshm-window' }
 unbind-key -q z                                                       # Disable tmux zoom/zen toggle
 unbind-key -q >                                                       # Disable default pane menu exposing zoom
 
@@ -48,7 +67,9 @@ bind - copy-mode                                                     # ROpt+-: c
 bind / run-shell 'tmux display-popup -E -w 80% -h 80% "{{ .chezmoi.targetFile | dir }}/relative-copy-mode.py #{pane_id}"'  # ROpt+/: copy mode with relative line numbers
 bind n run-shell '{{ .chezmoi.targetFile | dir }}/notification-center.py'               # ROpt+n: notification center (bell)
 
-set -g detach-on-destroy off
+# Closing a session's last pane leaves tmux, so its Kitty window can close,
+# rather than jumping to some other session.
+set -g detach-on-destroy on
 set -g mouse on
 bind -T root MouseDown1Pane select-pane -t = \; send-keys -M
 bind -T root MouseDrag1Pane if-shell -F "#{||:#{pane_in_mode},#{mouse_any_flag}}" "send-keys -M" "copy-mode -M"
@@ -96,7 +117,11 @@ run-shell 'tmux source-file ~/.config/tmux/themes/current.conf 2>/dev/null'
 # Window renaming: let programs set titles via OSC, no auto-rename (Claude Code shows version as process name)
 set -g automatic-rename off
 set -g allow-rename on
-set -g set-titles off
+# Name the Kitty tab after the session, then what is in it: the ssh host, the
+# folder for an idle shell, or the running program's own title. The session goes
+# first because Kitty cuts long tab titles at the end.
+set -g set-titles on
+set -g set-titles-string '#S · #{?@ssh_host,#{@ssh_host},#{?#{==:#{pane_current_command},zsh},#{b:pane_current_path},#{pane_title}}}'
 
 # Closer to kitty's 100k so a build log survives in either; tmux keeps
 # history uncompressed per pane, so not the full amount.
@@ -115,8 +140,45 @@ bind C-n next-window
 # Navigate panes with Vim keys (h,j,k,l) or Shift+Arrow
 bind h select-pane -L
 bind j select-pane -D
-bind e run-shell 'tmux new-window -S -n yazi -c "#{pane_current_path}" "{{ .chezmoi.homeDir }}/.config/kitty/yazi-wrapper.py #{pane_id}"'  # ROpt+e: yazi
-bind g display-popup -E -w 95% -h 90% -d "#{pane_current_path}" "lazygit"  # ROpt+g: lazygit
+bind k select-pane -U
+# ROpt+e or Ctrl+E: yazi. A pane in ssh browses that host over SFTP instead, and
+# E opens termscp for it. The script behind both is private, so machines without
+# it only get local yazi.
+%hidden SSH_PANE="#{m/r:^(ssh|sshm|kitten)$,#{pane_current_command}}"
+bind e if-shell -F "$SSH_PANE" {
+  run-shell 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux new-window -n yazi-ssh -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py files\""'
+} {
+  run-shell 'tmux new-window -S -n yazi -c "#{pane_current_path}" "{{ .chezmoi.homeDir }}/.config/kitty/yazi-wrapper.py #{pane_id}"'
+}
+bind E if-shell -F "$SSH_PANE" {
+  run-shell 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux new-window -n termscp -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py files-home\""'
+} {
+  display-message "termscp needs a pane that is in ssh"
+}
+# Tools over the active pane, for its folder, or for the host when it is in ssh:
+# g lazygit (ROpt+g, Ctrl+G), G commit graph, O lazydocker, M-i processes, I repo
+# summary. In ssh the git views are typed into the remote shell, which has the repo.
+bind g if-shell -F "$SSH_PANE" {
+  run-shell -b 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && REMOTE_CONTEXT_TMUX_PANE=#{pane_id} {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py git'
+} {
+  display-popup -E -w 95% -h 90% -d "#{pane_current_path}" lazygit
+}
+bind G if-shell -F "$SSH_PANE" {
+  run-shell -b 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && REMOTE_CONTEXT_TMUX_PANE=#{pane_id} {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py graph'
+} {
+  display-popup -E -w 95% -h 90% -d "#{pane_current_path}" serie
+}
+bind O if-shell -F "$SSH_PANE" {
+  run-shell -b 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux display-popup -E -w 95% -h 90% -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py docker\""'
+} {
+  display-popup -E -w 95% -h 90% -d "#{pane_current_path}" lazydocker
+}
+bind M-i if-shell -F "$SSH_PANE" {
+  run-shell -b 'test -x {{ .chezmoi.homeDir }}/.config/kitty/remote-context.py && tmux display-popup -E -w 95% -h 90% -e REMOTE_CONTEXT_TMUX_PANE=#{pane_id} "zsh -ic \"{{ .chezmoi.homeDir }}/.config/kitty/remote-context.py top\""'
+} {
+  display-popup -E -w 95% -h 90% btop
+}
+bind I display-popup -E -w 95% -h 90% -d "#{pane_current_path}" "{{ .chezmoi.homeDir }}/.config/kitty/repo-stats.sh"
 bind S-Left select-pane -L
 bind S-Down select-pane -D
 bind S-Up select-pane -U

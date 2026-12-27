@@ -133,7 +133,8 @@ sshm-window() {
 # scrollback — but a shell that has run nothing has no scrollback worth
 # keeping, and the extra tab is pure clutter. kitty.conf pairs
 # `map --when-focus-on var:shell_fresh` with an overlay variant of the same
-# binding, so an untouched window gets taken over in place instead.
+# binding, so an untouched window gets taken over in place instead. The tmux
+# picker on Ctrl+Shift+T uses the same mark for the same reason.
 #
 # The mark is set from precmd rather than at startup so the `zsh -ic ...`
 # shells Kitty launches for its own popups never claim to be fresh: they run
@@ -172,6 +173,10 @@ _kitty_clear_fresh_shell() {
     _KITTY_SHELL_FRESH=2
     builtin print -rn -- $'\e]1337;SetUserVar=shell_fresh\a' >"${TTY:-/dev/tty}"
   fi
+  # A typed `clear` empties the window just like Ctrl+L, so let the next prompt
+  # mark it unused again; otherwise Ctrl+M and Ctrl+Shift+T open a needless
+  # tab or window.
+  [[ ${1%% #} == clear ]] && _KITTY_SHELL_FRESH=0
   return $ret
 }
 

@@ -28,14 +28,35 @@ if command -v tmux &>/dev/null; then
     tmux list-sessions -F "#{session_last_attached} #{session_name}: #{session_windows} windows (#{session_attached} attached)" 2>/dev/null | sort -rn | cut -d' ' -f2-
   }
 
+  # Run a tmux client with its Kitty window marked, so kitty.conf can make
+  # Ctrl+T open a tmux window there instead of a Kitty tab. The mark comes off
+  # on detach, because the picker that returns is not tmux.
+  _tmux_client() {
+    [[ -n $KITTY_WINDOW_ID ]] && print -rn -- $'\e]1337;SetUserVar=in_tmux=MQ==\a' >/dev/tty
+    tmux "$@"
+    local ret=$?
+    [[ -n $KITTY_WINDOW_ID ]] && print -rn -- $'\e]1337;SetUserVar=in_tmux\a' >/dev/tty
+    return $ret
+  }
+
+  # Close the unused shell the picker was opened over. Without this, ending the
+  # session would uncover an empty prompt instead of closing the window.
+  _tmux_close_covered_shell() {
+    # Drop the inherited socket and its launch-only password so the request goes
+    # through this window's tty, which kitty.conf trusts for this overlay.
+    [[ -n $1 ]] && env -u KITTY_LISTEN_ON -u KITTY_RC_PASSWORD \
+      kitten @ close-window --match "id:$1" &>/dev/null
+    return 0
+  }
+
   # Attach when the name is already taken instead of failing with tmux's
   # "duplicate session" error, matching what Shift+ROpt+c does in-tmux.
   _tmux_new_session() {
     local name="${1:?session name required}"
     if tmux has-session -t "=$name" 2>/dev/null; then
-      tmux attach-session -t "=$name"
+      _tmux_client attach-session -t "=$name"
     else
-      tmux new-session -s "$name"
+      _tmux_client new-session -s "$name"
     fi
   }
 
@@ -85,7 +106,9 @@ if command -v tmux &>/dev/null; then
   # Interactive session picker. Returns when you pick nothing, so calling it
   # from an existing shell is safe; when kitty launches it as a one-shot
   # command, returning ends that shell and closes the tab.
+  # $1 is the Kitty window id of the unused shell it covers, if any.
   tmux-picker() {
+    local covered=$1
     [[ -z "$TMUX" ]] || {
       print -u2 "tmux-picker: already inside tmux"
       return 1
@@ -97,12 +120,14 @@ if command -v tmux &>/dev/null; then
       if ! command -v fzf &>/dev/null; then
         # Fallback if fzf is not available
         local next_num=$(_find_next_session_num)
-        tmux attach-session 2>/dev/null || _tmux_new_session "$next_num"
+        _tmux_client attach-session 2>/dev/null || _tmux_new_session "$next_num"
         return 0
       fi
 
       # Clear screen to hide login message
       clear
+      # Name the tab for the picker, replacing a detached session's leftover title.
+      print -rn -- $'\e]2;tmux\a'
 
       local sessions="$(_tmux_picker_rows)"
       local prompt="> "
@@ -133,7 +158,10 @@ if command -v tmux &>/dev/null; then
           # offered default reflects any session killed earlier in this loop.
           local next_num=$(_find_next_session_num)
           if _tmux_session_name_prompt "$next_num"; then
-            _tmux_new_session "$REPLY"
+            local new_name="$REPLY"
+            # A session that is gone afterwards was closed, not detached: leave
+            # so its window closes. A failed start stays in the picker.
+            _tmux_new_session "$new_name" && ! tmux has-session -t "=$new_name" 2>/dev/null && { _tmux_close_covered_shell "$covered"; return 0; }
           fi
           continue
           ;;
@@ -159,8 +187,9 @@ if command -v tmux &>/dev/null; then
         continue
       fi
 
-      tmux attach-session -t "$session_name"
-      # After tmux exits, loop back to show the selector again
+      # Closing the last pane ends the session, so close this window as well.
+      # Detaching leaves it running and loops back to the selector.
+      _tmux_client attach-session -t "=$session_name" && ! tmux has-session -t "=$session_name" 2>/dev/null && { _tmux_close_covered_shell "$covered"; return 0; }
     done
   }
 

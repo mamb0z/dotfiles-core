@@ -162,11 +162,34 @@ map ctrl+z toggle_layout stack
 # Cycle splits without thinking about direction.
 map ctrl+grave_accent next_window
 
+# In a tmux session the visible splits are tmux panes, so the same chords send
+# tmux's prefix (Ctrl+A) plus the matching key from tmux.conf. Kitty's own
+# versions would act on the one window that holds all of tmux.
+map --when-focus-on var:in_tmux ctrl+backslash       send_text all \x01\x5c
+map --when-focus-on var:in_tmux ctrl+shift+backslash send_text all \x01|
+map --when-focus-on var:in_tmux ctrl+shift+j send_text all \x01j
+map --when-focus-on var:in_tmux ctrl+shift+k send_text all \x01k
+map --when-focus-on var:in_tmux ctrl+shift+h send_text all \x01\x08
+map --when-focus-on var:in_tmux ctrl+shift+l send_text all \x01\x0c
+map --when-focus-on var:in_tmux ctrl+z send_text all \x01\x1a
+map --when-focus-on var:in_tmux ctrl+grave_accent send_text all \x01o
+# Resize the tmux pane, by moving the border toward the arrow.
+map --when-focus-on var:in_tmux ctrl+alt+left send_text all \x01\x1b[1;7D
+map --when-focus-on var:in_tmux ctrl+alt+right send_text all \x01\x1b[1;7C
+map --when-focus-on var:in_tmux ctrl+alt+up send_text all \x01\x1b[1;7A
+map --when-focus-on var:in_tmux ctrl+alt+down send_text all \x01\x1b[1;7B
+
 # ── Tabs ──────────────────────────────────────────────────────────────────
 # Always start a local shell in $HOME. `new_tab_with_cwd` asks the ssh kitten
 # to clone a remote cwd when the focused window is an ssh session.
 map ctrl+t     launch --type=tab --cwd={{ .chezmoi.homeDir }}
+# Inside a tmux session, new tabs belong to tmux: send its prefix (Ctrl+A) and
+# `c`. tmux-picker sets in_tmux only while it is attached (dot_config/zsh/tmux.zsh).
+map --when-focus-on var:in_tmux ctrl+t send_text all \x01c
 map ctrl+w     close_window
+# Closing the Kitty window would only detach tmux, so close the tmux pane instead
+# (prefix Ctrl+W in tmux.conf). A tab with a single pane closes with it.
+map --when-focus-on var:in_tmux ctrl+w send_text all \x01\x17
 map ctrl+alt+w close_tab
 map ctrl+]     next_tab
 map ctrl+[     previous_tab
@@ -181,14 +204,30 @@ map ctrl+6 goto_tab 6
 map ctrl+7 goto_tab 7
 map ctrl+8 goto_tab 8
 map ctrl+9 goto_tab 9
+# In a tmux session the numbers pick tmux tabs. Ctrl+[ and Ctrl+] stay with Kitty,
+# so there is still a way to leave for another Kitty tab.
+map --when-focus-on var:in_tmux ctrl+1 send_text all \x011
+map --when-focus-on var:in_tmux ctrl+2 send_text all \x012
+map --when-focus-on var:in_tmux ctrl+3 send_text all \x013
+map --when-focus-on var:in_tmux ctrl+4 send_text all \x014
+map --when-focus-on var:in_tmux ctrl+5 send_text all \x015
+map --when-focus-on var:in_tmux ctrl+6 send_text all \x016
+map --when-focus-on var:in_tmux ctrl+7 send_text all \x017
+map --when-focus-on var:in_tmux ctrl+8 send_text all \x018
+map --when-focus-on var:in_tmux ctrl+9 send_text all \x019
 
 map ctrl+n new_os_window_with_cwd
 
 # tmux session picker, on demand. The picker no longer runs at shell startup
 # (see dot_config/zsh/tmux.zsh); this is the only way in besides `tmux-picker`.
-map ctrl+shift+t launch --type=tab --title tmux zsh -i -c tmux-picker
+# A shell with content keeps its window, and tmux gets an OS window of its own.
+# No --title here: it would pin the name and hide the session name tmux sets.
+map ctrl+shift+t launch --type=os-window zsh -i -c tmux-picker
+# Take over an unused shell instead, as Ctrl+M does below. The picker gets that
+# shell's window id so it can close it too when the tmux session ends.
+map --when-focus-on var:shell_fresh ctrl+shift+t launch --type=overlay --allow-remote-control zsh -i -c 'tmux-picker "$1"' tmux-picker @active-kitty-window-id
 
-# Own tab, like tmux-picker above, rather than typed into the calling shell:
+# Own tab rather than typed into the calling shell:
 # cancelling the picker and finishing a session both just close that tab, and
 # the shell it was launched from is left untouched either way. The wrapper
 # sshm-window (dot_config/zsh/ssh.zsh) is sshm plus a pause on a failing exit,
@@ -203,6 +242,8 @@ map ctrl+m launch --type=tab --title ssh zsh -ic sshm-window
 # ssh session, the picker's own short-lived shell - falls through to the tab
 # binding above.
 map --when-focus-on var:shell_fresh ctrl+m launch --type=overlay --title ssh zsh -ic sshm-window
+# In a tmux session, let tmux open the picker so ssh stays inside that session.
+map --when-focus-on var:in_tmux ctrl+m send_text all \x01\x1bm
 
 # ── Scrollback and prompts ────────────────────────────────────────────────
 # Ask Zsh to clear through its Ctrl+L widget. Unlike Kitty's
@@ -216,6 +257,8 @@ map ctrl+l       send_key ctrl+l
 map ctrl+c       send_key ctrl+c
 map ctrl+shift+c copy_to_clipboard
 map ctrl+f    show_scrollback
+# tmux keeps its own history, so Kitty's pager would come up without it.
+map --when-focus-on var:in_tmux ctrl+f send_text all \x01-
 # Alt keeps prompt jumping distinct from Ctrl+Shift+j/k window movement.
 map ctrl+alt+k scroll_to_prompt -1
 map ctrl+alt+j scroll_to_prompt 1
@@ -271,18 +314,26 @@ tab_bar_filter session:~ or session:^$
 # ssh-aware versions (and adds shift+e and o) through local.d: a later `map`
 # for the same chord wins, and local.d is globincluded at the end of this file.
 map ctrl+e       send_text all \x20y\r
+# tmux opens Yazi in a tmux tab at the active pane's folder.
+map --when-focus-on var:in_tmux ctrl+e send_text all \x01e
 # lazygit.sh titles the overlay "<repo> - lazygit" so the tab names the repo.
 map ctrl+g       launch --type=overlay --cwd=current zsh -ic {{ .chezmoi.homeDir }}/.config/kitty/lazygit.sh
 map ctrl+shift+g launch --type=overlay --cwd=current serie
+# In tmux, Kitty cannot see the active pane's folder, so tmux opens these and the
+# two tools below as popups of its own.
+map --when-focus-on var:in_tmux ctrl+g       send_text all \x01g
+map --when-focus-on var:in_tmux ctrl+shift+g send_text all \x01G
 
 # Process explorer, whole machine rather than this window: btop has no PID-list
 # filter (only `-f`, which matches on the command string), and the machine-wide
 # view is the one worth having anyway. Alt keeps this off bare Ctrl+I, which
 # Neovim's jumplist needs (the forward counterpart to Ctrl+O above).
 map ctrl+alt+i launch --type=overlay btop
+map --when-focus-on var:in_tmux ctrl+alt+i   send_text all \x01\x1bi
 
 # Local repository summary, paged.
 map ctrl+shift+i launch --type=overlay --cwd=current {{ .chezmoi.homeDir }}/.config/kitty/repo-stats.sh
+map --when-focus-on var:in_tmux ctrl+shift+i send_text all \x01I
 
 # Browse/import from Gogh as the source of truth, then apply the selection
 # across the dotfiles theme integrations (Kitty, shell, Neovim, and borders).
