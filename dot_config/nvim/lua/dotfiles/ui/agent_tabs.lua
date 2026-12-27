@@ -29,14 +29,6 @@ end
 function M.attach(terminal)
 	local toggle = terminal.toggle
 
-	-- tmux keeps the chat title an agent sets to itself. Pass it on for this session only;
-	-- it stays off in tmux.conf so ordinary sessions do not rename the kitty window.
-	local cmd = terminal.tool.cmd
-	if cmd[1] == "tmux" then
-		vim.list_extend(cmd, { ";", "set-option", "set-titles", "on" })
-		vim.list_extend(cmd, { ";", "set-option", "set-titles-string", "#T" })
-	end
-
 	function terminal:open_win()
 		if self:is_open() or not self.buf then
 			return
@@ -127,52 +119,13 @@ function M.describe(win)
 	end
 end
 
-local TITLE_WIDTH, ROLL_MS, ROLL_PAUSE = 32, 200, 10
-local redraw_pending = false
-
---- Roll a title too long for its tab. The width stays fixed so the other tabs do not move.
-local function roll(terminal, title)
-	if vim.fn.strchars(title) <= TITLE_WIDTH then
-		return title
-	end
-	-- Claude animates the symbol in front while it works. Keep that in place, and do not
-	-- let its changes send the text back to the start.
-	local symbol, text = title:match("^([\128-\255]+ )(.+)$")
-	symbol, text = symbol or "", text or title
-	local now = vim.uv.now()
-	if terminal.rolling_text ~= text then
-		terminal.rolling_text, terminal.rolling_since = text, now
-	end
-
-	-- The status line redraws only once a second, too slow to roll smoothly. Each draw asks
-	-- for the next one, so this stops by itself when no long title is showing.
-	if not redraw_pending then
-		redraw_pending = true
-		vim.defer_fn(function()
-			redraw_pending = false
-			require("lualine").refresh({ place = { "statusline" } })
-		end, ROLL_MS)
-	end
-
-	local loop = text .. "  ·  "
-	-- Rest at the start of each pass so the beginning can be read.
-	local step = math.floor((now - terminal.rolling_since) / ROLL_MS) % (vim.fn.strchars(loop) + ROLL_PAUSE)
-	local offset = math.max(0, step - ROLL_PAUSE)
-	return symbol .. vim.fn.strcharpart(loop .. loop, offset, TITLE_WIDTH - vim.fn.strchars(symbol))
-end
-
---- The chat title the agent in this tab has set, or its name until it sets one.
---- Nil for tabs without an agent.
+--- The name of the agent in this tab, such as "claude". Chat titles were too long and kept
+--- changing, so they are left out. Nil for tabs without an agent.
 function M.title(tab)
 	local sidekick = package.loaded["sidekick.cli.terminal"]
 	for _, terminal in pairs(sidekick and sidekick.terminals or {}) do
 		if terminal:is_open() and vim.api.nvim_win_get_tabpage(terminal.win) == tab then
-			local title = terminal:buf_valid() and vim.b[terminal.buf].term_title or ""
-			-- Neovim starts with the command as the title, and tmux with the computer's name.
-			if title == "" or vim.startswith(title, "term://") or title == vim.uv.os_gethostname() then
-				return terminal.tool.name
-			end
-			return roll(terminal, title)
+			return terminal.tool.name
 		end
 	end
 end

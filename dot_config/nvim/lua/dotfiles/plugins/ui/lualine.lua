@@ -116,12 +116,9 @@ return {
 								"tabs",
 								mode = 2,
 								path = 0,
-								-- Agent tabs show the chat's own title, which changes as you talk. Read on
-								-- every redraw, so it stays current without tracking title changes.
+								-- Show the agent's plain name instead of its long terminal buffer name.
 								fmt = function(name, tab)
-									local title = require("dotfiles.ui.agent_tabs").title(tab.tabId)
-									-- A bare % in a title would be read as a statusline code.
-									return title and title:gsub("%%", "%%%%") or name
+									return require("dotfiles.ui.agent_tabs").title(tab.tabId) or name
 								end,
 								max_length = function()
 									return math.floor(vim.o.columns * 0.45)
