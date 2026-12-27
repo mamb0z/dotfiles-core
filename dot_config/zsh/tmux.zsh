@@ -1,9 +1,6 @@
 #!/bin/zsh
-# keep tmux opt-in while making session selection and cleanup convenient.
-#
-# tmux session picker. No longer runs at shell startup — kitty is the primary
-# multiplexer now, so tmux is opt-in. Invoke it with `tmux-picker`, or from
-# kitty with Ctrl+Shift+T (see dot_config/kitty/kitty.conf.tmpl).
+# Keep a standalone picker for shells outside Kitty's workspace manager.
+# Sessions stay available until explicitly closed, including detached sessions.
 
 if command -v tmux &>/dev/null; then
 
@@ -84,25 +81,6 @@ if command -v tmux &>/dev/null; then
     REPLY="${name:-$fallback}"
   }
 
-  # Garbage collect unattached sessions (keep threshold total max). Runs when
-  # the picker opens rather than on every shell start, so plain kitty shells
-  # never reap sessions behind your back.
-  _tmux_gc_sessions() {
-    local threshold=3
-    local total=$(tmux list-sessions 2>/dev/null | wc -l | tr -d ' ')
-
-    [[ $total -gt $threshold ]] || return 0
-
-    local kill_count=$((total - threshold))
-    # Get unattached sessions sorted oldest first
-    while IFS=: read -r created name attached; do
-      (( attached > 0 )) && continue
-      tmux kill-session -t "$name" 2>/dev/null
-      kill_count=$((kill_count - 1))
-      [[ $kill_count -le 0 ]] && break
-    done < <(tmux list-sessions -F "#{session_created}:#{session_name}:#{session_attached}" 2>/dev/null | sort -n)
-  }
-
   # Interactive session picker. Returns when you pick nothing, so calling it
   # from an existing shell is safe; when kitty launches it as a one-shot
   # command, returning ends that shell and closes the tab.
@@ -114,8 +92,7 @@ if command -v tmux &>/dev/null; then
       return 1
     }
 
-    _tmux_gc_sessions
-
+    # Merely opening the standalone picker should leave detached sessions running.
     while true; do
       if ! command -v fzf &>/dev/null; then
         # Fallback if fzf is not available

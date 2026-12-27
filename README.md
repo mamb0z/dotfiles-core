@@ -159,9 +159,9 @@ use `ctrl` as their shared modifier, so one layout serves macOS and Linux; the
 macOS-only settings are gated on `.chezmoi.os`. Kitty therefore owns matching
 terminal control chords before the shell or an application can receive them.
 
-The file ends with `globinclude local.d/*.conf`. That is the extension point for
-a private overlay or a single machine — a `map` there overrides the same chord
-above it, and having no `local.d` at all is not an error.
+`globinclude local.d/*.conf` lets a private overlay or a single machine override
+the preceding bindings. The workspace picker forwards its shortcuts after the
+include, and those bindings apply only while its overlay has focus.
 
 ## Themes
 

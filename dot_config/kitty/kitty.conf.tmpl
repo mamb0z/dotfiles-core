@@ -180,11 +180,10 @@ map --when-focus-on var:in_tmux ctrl+alt+up send_text all \x01\x1b[1;7A
 map --when-focus-on var:in_tmux ctrl+alt+down send_text all \x01\x1b[1;7B
 
 # ── Tabs ──────────────────────────────────────────────────────────────────
-# Always start a local shell in $HOME. `new_tab_with_cwd` asks the ssh kitten
-# to clone a remote cwd when the focused window is an ssh session.
-map ctrl+t     launch --type=tab --cwd={{ .chezmoi.homeDir }}
+# Start a local shell in $HOME and keep the tab grouped with the active workspace.
+map ctrl+t     launch --type=tab --add-to-session=. --cwd={{ .chezmoi.homeDir }}
 # Inside a tmux session, new tabs belong to tmux: send its prefix (Ctrl+A) and
-# `c`. tmux-picker sets in_tmux only while it is attached (dot_config/zsh/tmux.zsh).
+# `c`. The workspace picker marks its single Kitty tab while the tmux client runs.
 map --when-focus-on var:in_tmux ctrl+t send_text all \x01c
 map ctrl+w     close_window
 # Closing the Kitty window would only detach tmux, so close the tmux pane instead
@@ -216,16 +215,11 @@ map --when-focus-on var:in_tmux ctrl+7 send_text all \x017
 map --when-focus-on var:in_tmux ctrl+8 send_text all \x018
 map --when-focus-on var:in_tmux ctrl+9 send_text all \x019
 
-map ctrl+n new_os_window_with_cwd
+# A second OS window starts with its own shell instead of joining the current workspace.
+map ctrl+n launch --type=os-window --add-to-session=! --cwd=current
 
-# tmux session picker, on demand. The picker no longer runs at shell startup
-# (see dot_config/zsh/tmux.zsh); this is the only way in besides `tmux-picker`.
-# A shell with content keeps its window, and tmux gets an OS window of its own.
-# No --title here: it would pin the name and hide the session name tmux sets.
-map ctrl+shift+t launch --type=os-window zsh -i -c tmux-picker
-# Take over an unused shell instead, as Ctrl+M does below. The picker gets that
-# shell's window id so it can close it too when the tmux session ends.
-map --when-focus-on var:shell_fresh ctrl+shift+t launch --type=overlay --allow-remote-control zsh -i -c 'tmux-picker "$1"' tmux-picker @active-kitty-window-id
+# Open the same manager over Kitty and tmux without replacing the current pane.
+map ctrl+shift+t kitten workspace-picker.py
 
 # Own tab rather than typed into the calling shell:
 # cancelling the picker and finishing a session both just close that tab, and
@@ -233,7 +227,7 @@ map --when-focus-on var:shell_fresh ctrl+shift+t launch --type=overlay --allow-r
 # sshm-window (dot_config/zsh/ssh.zsh) is sshm plus a pause on a failing exit,
 # so a connection that never came up leaves its error on screen instead of
 # taking the tab down with it.
-map ctrl+m launch --type=tab --title ssh zsh -ic sshm-window
+map ctrl+m launch --type=tab --add-to-session=. --title ssh zsh -ic sshm-window
 
 # A shell that has not run anything yet has no scrollback worth protecting, so
 # take its window over with an overlay instead of opening a tab beside it. The
@@ -298,21 +292,20 @@ map ctrl+p>h kitten hints --type hash --program -
 map ctrl+p>s save_as_session --use-foreground-process --base-dir ~/.local/share/kitty/sessions
 # Rewrite the active session's own file with its current tabs and splits.
 map ctrl+p>shift+s save_as_session --use-foreground-process --save-only --match=session:. .
-# Pick a saved session: switch to it if it is open, start it if not.
-map ctrl+p>p goto_session ~/.local/share/kitty/sessions
+# Keep the familiar project shortcut pointed at the shared workspace manager.
+map ctrl+p>p kitten workspace-picker.py
 # Jump back to the previously active session, like tmux's `switch-client -l`.
 map ctrl+p>minus goto_session -1
-# Show only the active session's tabs plus tabs outside any session, so several
-# sessions share this one OS window. With no session loaded every tab matches
-# the second clause and the tab bar is unchanged.
-tab_bar_filter session:~ or session:^$
+# Use only the active workspace's tabs. Ordinary ungrouped tabs stay reachable
+# from their own entry in the picker, and a tmux workspace gets the whole view.
+tab_bar_filter session:.
 
 # ── Overlay popups ────────────────────────────────────────────────────────
 # Portable defaults. Run Yazi through its shell wrapper in the current window
 # so Ctrl+O can change that shell's directory when Yazi exits.
 # The private macOS overlay replaces e/g/shift+g/i with
 # ssh-aware versions (and adds shift+e and o) through local.d: a later `map`
-# for the same chord wins, and local.d is globincluded at the end of this file.
+# for the same chord wins, and local.d is globincluded below.
 map ctrl+e       send_text all \x20y\r
 # tmux opens Yazi in a tmux tab at the active pane's folder.
 map --when-focus-on var:in_tmux ctrl+e send_text all \x01e
@@ -359,6 +352,10 @@ map ctrl+shift+delete clear_terminal reset active
 # ── Machine-local additions ───────────────────────────────────────────────
 # Whatever a private overlay or a single machine wants on top of this file:
 # extra bindings, platform-only actions, per-host overrides. `globinclude`
-# rather than `include`, so a machine with no local.d is not an error, and it
-# comes last so a `map` there overrides the same chord above.
+# rather than `include`, so a machine with no local.d is not an error.
 globinclude local.d/*.conf
+
+# These keys belong to Textual in its overlay, even if local.d binds them elsewhere.
+map --when-focus-on var:workspace_picker ctrl+n send_key ctrl+n
+map --when-focus-on var:workspace_picker ctrl+f send_key ctrl+f
+map --when-focus-on var:workspace_picker ctrl+s send_key ctrl+s
